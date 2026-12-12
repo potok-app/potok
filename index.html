@@ -133,7 +133,7 @@
             <span>Pobieraj tytuły także stron innych niż YouTube. Skrypt Google otwiera wtedy te linki ze swoich serwerów. Wpisy 🏠, komputer służbowy i linki „potwierdź / wypisz się” są zawsze pomijane.</span></label>
           <!-- Pokazywane, gdy skrypt Google jest starszy niż aplikacja (wersja < 11). -->
           <div id="skrypt-aktualizacja" class="ramka" hidden>
-            <p><b>Zaktualizuj skrypt Google do wersji 11</b>: osobny kod dla każdego urządzenia i zdalne „Odłącz i wyczyść” (np. komputer służbowy), codzienna kopia pliku na Dysku, odrzucanie zapisów, które gubiłyby wpisy, bezpieczniejsze łączenie danych z kilku urządzeń, a także streszczenia AI („Streść teraz” przy wpisie albo same co godzinę). Adres zostaje ten sam. Jeśli masz już wersję 4–10 z kluczem Gemini, wystarczą kroki 1, 2, 5 i 6.</p>
+            <p><b>Zaktualizuj skrypt Google do wersji 12</b>: komputer służbowy w ogóle nie dostaje wpisów 🏠 (wersja 12), osobny kod dla każdego urządzenia i zdalne „Odłącz i wyczyść” (np. komputer służbowy), codzienna kopia pliku na Dysku, odrzucanie zapisów, które gubiłyby wpisy, bezpieczniejsze łączenie danych z kilku urządzeń, a także streszczenia AI („Streść teraz” przy wpisie albo same co godzinę). Adres zostaje ten sam. Jeśli masz już wersję 4–10 z kluczem Gemini, wystarczą kroki 1, 2, 5 i 6.</p>
             <ol class="kroki">
               <li><button id="pokaz-nowy-skrypt">Pokaż nowy skrypt</button>
                 <div id="nowy-skrypt-pole" hidden>
@@ -157,7 +157,7 @@
             <p class="pomoc">Każde urządzenie ma własny kod połączenia. <b>Odłącz i wyczyść</b> odcina urządzenie od Dysku od razu. Gdy ktoś następnym razem otworzy na nim Potok z internetem, aplikacja usunie z tamtej przeglądarki wszystkie wpisy, kod połączenia i ustawienia. Na Dysku i na pozostałych urządzeniach wszystko zostaje.</p>
             <ul id="lista-urzadzen" class="lista-urzadzen"></ul>
             <label class="pomoc">Nazwa nowego urządzenia (np. Telefon): <input id="nazwa-nowego" maxlength="60" placeholder="kliknij tutaj i wpisz, np. Telefon"></label>
-            <label class="przelacznik pomoc"><input id="nowe-sluzbowe" type="checkbox"><span>To komputer służbowy (nie będzie mógł odłączać innych urządzeń)</span></label>
+            <label class="przelacznik pomoc"><input id="nowe-sluzbowe" type="checkbox"><span>To komputer służbowy (nie dostanie wpisów 🏠 i nie będzie mógł odłączać innych urządzeń)</span></label>
             <button id="utworz-kod">Utwórz kod połączenia</button>
             <div id="nowy-kod-pole" hidden>
               <input id="nowy-kod" readonly>
@@ -186,7 +186,7 @@
 
       <div class="karta">
         <h2>To urządzenie</h2>
-        <p class="pomoc">Na komputerze służbowym wpisy oznaczone 🏠 „Tylko prywatnie” są widoczne, ale ich link się nie otwiera.</p>
+        <p class="pomoc">Na komputerze służbowym wpisów oznaczonych 🏠 „Tylko prywatnie” w ogóle nie widać – nie są tu pobierane ani wyświetlane. Wpis oznaczony 🏠 w pracy trafia na Drive i znika z ekranu.</p>
         <button data-urzadzenie="prywatne">🏠 Mój prywatny komputer / telefon</button>
         <button data-urzadzenie="sluzbowe">💼 Komputer służbowy</button>
       </div>

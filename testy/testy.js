@@ -277,6 +277,46 @@ test('urządzenie: domyślnie prywatne, ustawienie się zapamiętuje', () => {
   localStorage.removeItem(Magazyn.klucz + '.urzadzenie');
 });
 
+test('służbowy: wpisów 🏠 nie widać, ale nadal są w pamięci (nic nie ginie bez Drive)', () => {
+  czysto();
+  Magazyn.dodaj([{ url: 'https://a.pl', tytul: 'a', tekst: 'a' }, { url: 'https://b.pl', tytul: 'b', tekst: '(dom) b' },
+    { url: 'https://c.pl', tytul: 'c', tekst: 'c' }]);
+  const c = Magazyn.wczytaj().find(w => w.tytul === 'c');
+  Magazyn.ustawPrywatne(c.id, true);
+  rowne(Magazyn.widoczne().length, 3, 'na prywatnym widać wszystko');
+  Magazyn.ustawUrzadzenie('sluzbowe');
+  rowne(Magazyn.widoczne().map(w => w.tytul), ['a']);
+  rowne(Magazyn.wczytaj().length, 3);
+  rowne(JSON.parse(Magazyn.kopiaJSON()).wpisy.map(w => w.tytul), ['a'], 'kopia na służbowym bez 🏠');
+  localStorage.removeItem(Magazyn.klucz + '.urzadzenie');
+});
+test('służbowy: schowajPrywatne usuwa z przeglądarki tylko wpisy 🏠 i ich streszczenia', () => {
+  czysto();
+  localStorage.removeItem(Magazyn.klucz + '.streszczenia');
+  Magazyn.dodaj([{ url: 'https://a.pl', tytul: 'a', tekst: 'a' }, { url: 'https://b.pl', tytul: 'b', tekst: '(dom) b' }]);
+  const [a, b] = Magazyn.wczytaj();
+  Streszczenia.zapamietaj([{ id: a.id, krotkie: { tekst: 'A' } }, { id: b.id, krotkie: { tekst: 'B' } }], 'x');
+  rowne(Magazyn.schowajPrywatne(), 0, 'na prywatnym nic się nie chowa');
+  rowne(Magazyn.wczytaj().length, 2);
+  Magazyn.ustawUrzadzenie('sluzbowe');
+  rowne(Magazyn.schowajPrywatne(), 1);
+  rowne(Magazyn.wczytaj().map(w => w.tytul), ['a']);
+  rowne([!!Streszczenia.dla(a.id), !!Streszczenia.dla(b.id)], [true, false]);
+  // Starszy skrypt przysyła streszczenie wpisu 🏠 – służbowy go nie zapamiętuje.
+  Streszczenia.zapamietaj([{ id: b.id, krotkie: { tekst: 'B' } }]);
+  rowne(Streszczenia.dla(b.id), null);
+  // Dalsze zapisy działają (bezpiecznik nie widzi „zgubionego” wpisu).
+  Magazyn.zmienStatus(a.id, 'archiwum');
+  rowne(Magazyn.wczytaj()[0].status, 'archiwum');
+  localStorage.removeItem(Magazyn.klucz + '.urzadzenie');
+  localStorage.removeItem(Magazyn.klucz + '.streszczenia');
+});
+test('prywatne: ta sama reguła w aplikacji i w skrypcie Google (scal.js)', () => {
+  for (const w of [{ tekst: '(Dom) x' }, { tekst: 'x', prywatne: true }, { tekst: '(dom)', prywatne: false }, { tekst: 'zwykły' }, null])
+    rowne(czyWpisPrywatny(w), !!w && Import.czyPrywatne(w), JSON.stringify(w));
+  rowne(bezPrywatnych([{ id: 'a', tekst: 'a' }, { id: 'b', tekst: 'prywatne' }]).map(w => w.id), ['a']);
+});
+
 /* ---------------- Synchronizacja: łączenie danych ---------------- */
 
 const wpis = (id, zmieniono, dod = {}) => ({ id, url: 'https://' + id + '.pl', tytul: id, tekst: id,

@@ -40,10 +40,15 @@
    połączeniu dostaje polecenie „wyczyść się”. Klucz główny (KLUCZ niżej)
    jest zapamiętywany we Właściwościach skryptu (KLUCZ_GLOWNY) i służy już
    tylko do przyłączania urządzeń. Zapomniany? Uruchom w edytorze funkcję
-   nowyKluczGlowny – nowy klucz pojawi się w dzienniku wykonania. */
+   nowyKluczGlowny – nowy klucz pojawi się w dzienniku wykonania.
+   Wersja 12 (12.2026): komputer służbowy w ogóle nie dostaje wpisów 🏠
+   ani ich streszczeń (pobierz / synchronizuj / streszczenia). Wpisy, których
+   służbowy nie ma, zostają w pliku – łączenie nigdy ich nie usuwa. Urządzenie
+   raz zgłoszone jako służbowe zostaje służbowe (żeby wpisy 🏠 zobaczyć,
+   trzeba je połączyć nowym kodem jako prywatne). */
 
 const KLUCZ = 'WSTAW_KLUCZ';   // aplikacja wstawia tu Twój tajny klucz
-const WERSJA_SKRYPTU = 11;
+const WERSJA_SKRYPTU = 12;
 const WERSJA_DANYCH = 1;               // format pliku Potok.json
 const LIMIT_TRESCI = 20 * 1024 * 1024; // 20 MB – dużo więcej niż potrzeba
 
@@ -56,11 +61,14 @@ function doPost(e) {
   // Odłączone urządzenie: nic nie dostaje, a aplikacja na nim czyści swoje dane.
   if (kto.odlaczono) return wynik({ blad: 'to urządzenie zostało odłączone od Potoku', odlaczone: true });
   if (!kto.glowny) zapamietajUrzadzenie(kto, dane);
+  // Komputer służbowy (zapamiętany przy urządzeniu; klucz główny – wg zgłoszenia)
+  // nie dostaje wpisów 🏠 ani ich streszczeń.
+  const sluzbowe = kto.glowny ? dane.typ === 'sluzbowe' : !!kto.sluzbowe;
   if (['zarejestruj', 'urzadzenia', 'noweUrzadzenie', 'odlacz', 'zmienKluczGlowny'].indexOf(dane.akcja) >= 0)
     return wynik(zarzadzajUrzadzeniami(kto, dane));
   if (dane.akcja === 'wersja') return wynik({ wersja: WERSJA_SKRYPTU });
   if (dane.akcja === 'opis') return wynik(opisStrony(dane.url));
-  if (dane.akcja === 'streszczenia') return wynik(odczytajStreszczenia(dane.od));
+  if (dane.akcja === 'streszczenia') return wynik(odczytajStreszczenia(dane.od, sluzbowe));
   if (dane.akcja === 'streszczTeraz') return wynik(streszczTeraz(dane));
   if (dane.akcja === 'zapiszGotowe') return wynik(zapiszGotowe(dane));
   if (dane.akcja === 'doTranskrypcji') return wynik(doTranskrypcji());
@@ -74,7 +82,7 @@ function doPost(e) {
     const plik = plikPotoku();
     if (plik.blad) return wynik(plik);
     const obecna = plik.getBlob().getDataAsString('UTF-8');
-    if (dane.akcja === 'pobierz') return wynik({ tresc: obecna });
+    if (dane.akcja === 'pobierz') return wynik(sluzbowe ? dlaSluzbowego(obecna) : { tresc: obecna });
 
     const nowa = sprawdzTresc(dane.tresc);
     if (nowa.blad) return wynik(nowa);
@@ -92,14 +100,25 @@ function doPost(e) {
 
     // synchronizuj: łączymy tutaj, pod blokadą.
     const s = scalWpisy(nowa.dane.wpisy, stareWpisy);
-    if (!s.inneNizZdalne && !stara.blad) return wynik({ tresc: obecna });
+    // Służbowy nie przysłał wpisów 🏠 – zostają, bo wpis tylko w pliku zawsze zostaje.
+    if (!s.inneNizZdalne && !stara.blad) return wynik(sluzbowe ? dlaSluzbowego(obecna) : { tresc: obecna });
     const tresc = JSON.stringify({ wersja: WERSJA_DANYCH, zapisano: new Date().toISOString(), wpisy: s.wpisy }, null, 1);
     zrobKopie(plik, obecna, !!stara.blad);
     plik.setContent(tresc);
-    return wynik({ tresc: tresc });
+    return wynik(sluzbowe ? dlaSluzbowego(tresc) : { tresc: tresc });
   } finally {
     blokada.releaseLock();
   }
+}
+
+/** Treść pliku dla komputera służbowego: te same dane bez wpisów 🏠.
+    Plik, którego nie da się odczytać, nie idzie na służbowy w ogóle. */
+function dlaSluzbowego(tresc) {
+  if (!tresc || !String(tresc).trim()) return { tresc: tresc };
+  const t = sprawdzTresc(tresc);
+  if (t.blad) return { blad: 'plik Potok.json jest uszkodzony – komputer służbowy nic nie dostanie' };
+  const d = Object.assign({}, t.dane, { wpisy: bezPrywatnych(t.dane.wpisy) });
+  return { tresc: JSON.stringify(d, null, 1) };
 }
 
 /** Treść pliku: tekst, poprawny JSON z listą „wpisy”, nie za duży. */
@@ -400,15 +419,22 @@ function zapiszStreszczenie(folder, s) {
   else folder.createFile(nazwaPliku(s.id), tresc, 'application/json');
 }
 
-/** Dla aplikacji: wszystkie streszczenia zmienione po dacie „od” (ISO) albo wszystkie. */
-function odczytajStreszczenia(od) {
+/** Dla aplikacji: wszystkie streszczenia zmienione po dacie „od” (ISO) albo wszystkie.
+    Komputer służbowy nie dostaje streszczeń wpisów 🏠. */
+function odczytajStreszczenia(od, sluzbowe) {
   const folder = folderStreszczen();
   const pliki = folder.getFiles();
   const lista = [];
+  const prywatne = {};
+  if (sluzbowe) wpisyPotoku().forEach(function (w) { if (czyWpisPrywatny(w) && w && typeof w.id === 'string') prywatne[w.id] = true; });
   while (pliki.hasNext()) {
     const p = pliki.next();
     if (od && p.getLastUpdated && p.getLastUpdated().toISOString() <= od) continue;
-    try { lista.push(JSON.parse(p.getBlob().getDataAsString('UTF-8'))); } catch (x) { /* uszkodzony plik – pomijamy */ }
+    try {
+      const s = JSON.parse(p.getBlob().getDataAsString('UTF-8'));
+      if (sluzbowe && (!s || prywatne[s.id])) continue;
+      lista.push(s);
+    } catch (x) { /* uszkodzony plik – pomijamy */ }
   }
   return { streszczenia: lista, teraz: new Date().toISOString() };
 }
@@ -805,7 +831,26 @@ function wynik(obiekt) {
     - 🏠 (prywatne) ma własny czas zmiany i nie przepada przez decyzję
       podjętą na drugim urządzeniu; tak samo pobrany tytuł,
     - wpis bez poprawnego identyfikatora (uszkodzony) zostaje bez zmian.
+
+   Tu są też czyWpisPrywatny i bezPrywatnych: od 12.2026 komputer służbowy
+   w ogóle nie dostaje wpisów 🏠 (skrypt ich nie wysyła, aplikacja ich nie
+   pokazuje). Wpisów, których służbowy nie przysłał, scalanie nie usuwa –
+   wpis tylko po jednej stronie zawsze zostaje.
    ===================================================================== */
+
+/** Czy wpis jest 🏠 „tylko prywatnie”: Twój wybór (pole prywatne),
+    a bez wyboru – podpowiedź z tekstu („dom”, „-dom”, „prywatne”). */
+function czyWpisPrywatny(w) {
+  if (!w || typeof w !== 'object') return false;
+  if (typeof w.prywatne === 'boolean') return w.prywatne;
+  const t = String(w.tekst || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return /\bdom\b|-dom\b|prywatn/.test(t);
+}
+
+/** Lista bez wpisów 🏠 – to, co może zobaczyć komputer służbowy. */
+function bezPrywatnych(wpisy) {
+  return wpisy.filter(w => !czyWpisPrywatny(w));
+}
 
 /** Kiedy wpis zmienił się ostatnio (tekst daty ISO; porównywany jak tekst). */
 function czasZmianyWpisu(w) {

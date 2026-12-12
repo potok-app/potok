@@ -1,5 +1,14 @@
 # Potok – postęp prac i decyzje
 
+## 12.12.2026 – wpisy 🏠 w ogóle nie trafiają na komputer służbowy (aplikacja v33, skrypt Google v12)
+Decyzja Dariusza (zmienia B-09 z 16.11): ekran komputera służbowego może widzieć firma, więc zablokowany link to za mało – wpisy 🏠 mają być na służbowym niewidoczne i niepobierane.
+- **Skrypt v12:** urządzenie służbowe (zapamiętane przy jego kluczu; przy kluczu głównym – według zgłoszonego typu) dostaje w `pobierz` i `synchronizuj` plik bez wpisów 🏠, a w `streszczenia` – bez ich streszczeń. Łączenie dalej działa na całym pliku: wpis, którego służbowy nie przysłał, zostaje (scal nigdy nie usuwa). Uszkodzonego pliku służbowy nie dostaje wcale. Raz służbowy – zawsze służbowy: zgłoszenie „prywatne” niczego nie odsłania (żeby zobaczyć 🏠 na tym urządzeniu, trzeba je połączyć nowym kodem jako prywatne).
+- **Wspólna reguła 🏠** (`czyWpisPrywatny`, `bezPrywatnych`) przeniesiona do `js/scal.js`, więc aplikacja i skrypt liczą 🏠 tak samo: pole `prywatne`, a bez niego podpowiedź z tekstu („dom”, „-dom”, „prywatne”).
+- **Aplikacja:** `Magazyn.widoczne()` – na służbowym ekrany (przegląd, listy, zadania, eksporty, kopia .json, liczniki) pomijają wpisy 🏠. Po udanej synchronizacji, gdy w trakcie nic się nie zmieniło, `Magazyn.schowajPrywatne()` usuwa wpisy 🏠 i ich streszczenia z przeglądarki służbowej – są już na Drive (jedyny świadomy wyjątek od „brak funkcji usuwania” w magazyn.js; dotyczy tylko kopii na tym jednym urządzeniu). Bez połączenia z Drive wpis 🏠 zostaje ukryty w przeglądarce, żeby nie zginął. Działa też ze starszym skryptem (aplikacja sama odfiltrowuje), ale wtedy treść wpisów 🏠 jeszcze przechodzi przez sieć – stąd skrypt v12.
+- **Oznaczenie 🏠 w pracy:** wpis znika z ekranu z komunikatem „zobaczysz go w domu” i przyciskiem „Cofnij”; przy następnej synchronizacji trafia na Drive i znika z przeglądarki. Uwaga: link dodany w pracy z „dom”/„prywatne” w opisie znika od razu (podpowiedź z tekstu).
+- **Do zrobienia przez Dariusza:** wkleić skrypt v12 (Pliki → Google Drive → ramka „Zaktualizuj skrypt”) i zrobić nową wersję wdrożenia (adres bez zmian).
+- **Testy:** test-skryptu krok 7 (filtr dla służbowego, nic nie znika z pliku, streszczenia, klucz główny, uszkodzony plik), testy.js (widoczne, schowajPrywatne, wspólna reguła), e2e.js (🏠 znika na służbowym, Cofnij, nic nie ginie bez Drive), e2e-drive 11a (prawdziwy Kod.gs) i 12 (stary skrypt bez filtra).
+
 ## 16.11.2026 (4) – po przenosinach (aplikacja v30–32)
 - Skrypt v11 wklejony; komputer i Pobieracz YT mają własne klucze. Telefon dostaje kod z listy Urządzenia.
 - Pole nazwy nowego urządzenia: było małe, w białym stylu przeglądarki i trudno było w nie trafić („nic się nie wpisuje”). Teraz szerokie, w kolorach aplikacji, z podpowiedzią „kliknij tutaj i wpisz”. Test e2e-drive wpisuje nazwę jak człowiek (klik + klawiatura).

@@ -24,7 +24,7 @@ function esc(t) {
 }
 
 // Numer wersji aplikacji – podbijaj razem z WERSJA w sw.js.
-const WERSJA_APLIKACJI = 32;
+const WERSJA_APLIKACJI = 33;
 
 // Krótki komunikat na dole ekranu. Opcjonalnie z przyciskiem (np. „Cofnij”).
 function komunikat(tekst, przycisk = null, czas = 3500) {
@@ -62,9 +62,21 @@ const DECYZJE_WSZYSTKIE = ['do_streszczenia', 'obczaic', 'zglebic', 'obsidian', 
 
 /* ---------------------- 🏠 Tylko prywatnie ------------------------ */
 
-// Na komputerze służbowym wpis z domkiem nie ma klikalnego linku.
+// Na komputerze służbowym wpisów z domkiem w ogóle nie widać (Magazyn.widoczne).
+// Ta blokada linku to już tylko zabezpieczenie na wszelki wypadek.
 function zablokowany(w) {
   return Magazyn.urzadzenie() === 'sluzbowe' && Import.czyPrywatne(w);
+}
+
+// Zmiana 🏠. Na służbowym oznaczony wpis znika z ekranu – mówimy, gdzie jest.
+function przelaczPrywatne(w) {
+  const nowa = !Import.czyPrywatne(w);
+  Magazyn.ustawPrywatne(w.id, nowa);
+  if (nowa && Magazyn.urzadzenie() === 'sluzbowe')
+    komunikat('Oznaczono 🏠 – na tym komputerze wpis znika. Zobaczysz go w domu i na telefonie.', {
+      etykieta: 'Cofnij',
+      akcja: () => { Magazyn.ustawPrywatne(w.id, false); pokazWidok(aktualnyWidok); },
+    });
 }
 
 /* ------------------------- Przegląd ------------------------------- */
@@ -78,7 +90,7 @@ let ostatnia = null;
 let trybKarty = { id: null, przelaczony: false };
 
 function pokazPrzeglad() {
-  const skrzynka = Magazyn.wczytaj()
+  const skrzynka = Magazyn.widoczne()
     .filter(w => w.status === 'skrzynka')
     .sort((a, b) => a.kolejnosc - b.kolejnosc);
   const doPokazania = skrzynka.filter(w => !pominiete.has(w.id));
@@ -146,7 +158,7 @@ function pokazPrzeglad() {
   el.querySelector('[data-pomin]').onclick = () => { pominiete.add(w.id); pokazPrzeglad(); };
   // Przełącznik 🏠 – zostajemy na tym samym wpisie.
   el.querySelector('[data-prywatne]').onclick = () => {
-    Magazyn.ustawPrywatne(w.id, !Import.czyPrywatne(w));
+    przelaczPrywatne(w);
     pokazPrzeglad();
   };
   // Przełącznik zestawu przycisków – nic nie zapisuje, decyzja dalej należy do Ciebie.
@@ -171,7 +183,7 @@ const aktywna = { potok: 'do_streszczenia', zadania: 'zrobic_claude' };
  *   dodatki   – funkcja zwracająca dodatkowe przyciski dla wpisu (HTML)
  */
 function rysujListy({ czesc, grupa, cele, el, dodatki = () => '' }) {
-  const wpisy = Magazyn.wczytaj();
+  const wpisy = Magazyn.widoczne();
   const szukaj = el.szukaj ? (el.szukaj.value || '').toLowerCase() : '';
 
   // Podsumowanie: ile czego jest w całym Potoku.
@@ -211,8 +223,7 @@ function rysujListy({ czesc, grupa, cele, el, dodatki = () => '' }) {
     </li>`).join('') : '<li class="pusto">Nic tu nie ma.</li>';
 
   el.lista.querySelectorAll('[data-dom]').forEach(b => b.onclick = () => {
-    const w = wpisy.find(x => x.id === b.dataset.dom);
-    Magazyn.ustawPrywatne(w.id, !Import.czyPrywatne(w));
+    przelaczPrywatne(wpisy.find(x => x.id === b.dataset.dom));
     pokazWidok(czesc === 'potok' ? 'listy' : 'zadania');
   });
 
@@ -245,7 +256,7 @@ function pokazZadania() {
     dodatki: w => w.status === 'zrobic_claude' ? `<button data-kopiuj="${esc(w.id)}">Kopiuj</button>` : '',
   });
   $('#zadania-lista').querySelectorAll('[data-kopiuj]').forEach(b => b.onclick = async () => {
-    const w = Magazyn.wczytaj().find(x => x.id === b.dataset.kopiuj);
+    const w = Magazyn.widoczne().find(x => x.id === b.dataset.kopiuj);
     try { await navigator.clipboard.writeText(w.tekst); komunikat('Skopiowano – wklej w rozmowę z Claude.'); }
     catch { komunikat('Przeglądarka nie pozwoliła skopiować.'); }
   });
@@ -315,8 +326,8 @@ function pokazStanSync() {
   // Lista urządzeń: skrypt 11+, własny klucz, nie na komputerze służbowym.
   $('#urzadzenia').hidden = !(s && s.wlasny && Synchronizacja.zapamietanaWersja() >= 11 && Magazyn.urzadzenie() !== 'sluzbowe');
   $('#skrypt-aktualizacja').hidden = !Synchronizacja.skryptDoAktualizacji();
-  $('#stan-opisow').textContent = Synchronizacja.skrypt() ? Opisy.podsumowanie(Magazyn.wczytaj()) : '';
-  $('#stan-streszczen-ai').textContent = Synchronizacja.skrypt() ? Streszczenia.podsumowanie(Magazyn.wczytaj()) : '';
+  $('#stan-opisow').textContent = Synchronizacja.skrypt() ? Opisy.podsumowanie(Magazyn.widoczne()) : '';
+  $('#stan-streszczen-ai').textContent = Synchronizacja.skrypt() ? Streszczenia.podsumowanie(Magazyn.widoczne()) : '';
   $('#tytuly-wszystkie').checked = Opisy.wszystkieStrony();
 }
 
@@ -382,13 +393,13 @@ function wyslaneDoStreszczenia() {
   try { return JSON.parse(localStorage.getItem(KLUCZ_WYSLANE()) || '[]'); } catch { return []; }
 }
 function zapamietajWyslane() {
-  const k = Eksport.kolejkaStreszczen(Magazyn.wczytaj());
+  const k = Eksport.kolejkaStreszczen(Magazyn.widoczne());
   localStorage.setItem(KLUCZ_WYSLANE(), JSON.stringify([...k.www, ...k.reszta].map(w => w.id)));
   pokazStanEksportu();
 }
 
 function pokazStanEksportu() {
-  const wpisy = Magazyn.wczytaj();
+  const wpisy = Magazyn.widoczne();
   const { www, reszta } = Eksport.kolejkaStreszczen(wpisy);
   $('#stan-streszczen').textContent =
     `W kolejce: ${www.length} adresów www` + (reszta.length ? ` + ${reszta.length} do dodania ręcznie (lokalne pliki / notatki).` : '.');
@@ -435,7 +446,7 @@ function obcaRamka() {
 // Jeden przycisk przy wpisie – na listach i w przeglądzie. Skrypt Google
 // robi streszczenie od razu (zwykle 10–60 s), potem odświeżamy widok.
 async function streszczTeraz(przycisk, tekst) {
-  const w = Magazyn.wczytaj().find(x => x.id === przycisk.dataset.streszcz);
+  const w = Magazyn.widoczne().find(x => x.id === przycisk.dataset.streszcz);
   if (!w) return;
   if (!navigator.onLine) return komunikat('Bez internetu – spróbuj, gdy wróci sieć.');
   przycisk.disabled = true;
@@ -454,7 +465,7 @@ async function streszczTeraz(przycisk, tekst) {
 
 // Gotowe streszczenie (np. z NotebookLM) zapisywane przy wpisie bez AI.
 async function zapiszGotowe(przycisk, tekst) {
-  const w = Magazyn.wczytaj().find(x => x.id === przycisk.dataset.gotowe);
+  const w = Magazyn.widoczne().find(x => x.id === przycisk.dataset.gotowe);
   if (!w) return;
   if (!navigator.onLine) return komunikat('Bez internetu – spróbuj, gdy wróci sieć.');
   przycisk.disabled = true;
@@ -611,8 +622,10 @@ document.addEventListener('DOMContentLoaded', () => {
     Magazyn.ustawUrzadzenie(b.dataset.urzadzenie);
     pokazUrzadzenie();
     komunikat(b.dataset.urzadzenie === 'sluzbowe'
-      ? 'Ustawiono: komputer służbowy – wpisy z 🏠 nie otworzą się tutaj.'
+      ? 'Ustawiono: komputer służbowy – wpisów z 🏠 nie będzie tu widać (są na Drive i w domu).'
       : 'Ustawiono: prywatne urządzenie.');
+    // Służbowy: od razu zsynchronizuj, żeby wpisy 🏠 poszły na Drive i zniknęły stąd.
+    if (b.dataset.urzadzenie === 'sluzbowe') Synchronizacja.synchronizuj();
   });
   pokazUrzadzenie();
 
@@ -642,19 +655,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Eksport kolejki streszczeń
   $('#eksport-streszczen').onclick = () => {
-    const { tekst, www } = Eksport.kolejkaStreszczen(Magazyn.wczytaj());
+    const { tekst, www } = Eksport.kolejkaStreszczen(Magazyn.widoczne());
     if (!www.length) return komunikat('Kolejka „Streścić” jest pusta.');
     Eksport.pobierz(`do-streszczenia-${Eksport.dzien()}.txt`, tekst);
     zapamietajWyslane();
   };
   $('#kopiuj-streszczenia').onclick = async () => {
-    const { tekst, www } = Eksport.kolejkaStreszczen(Magazyn.wczytaj());
+    const { tekst, www } = Eksport.kolejkaStreszczen(Magazyn.widoczne());
     if (!www.length) return komunikat('Kolejka „Streścić” jest pusta.');
     try { await navigator.clipboard.writeText(tekst); komunikat(`Skopiowano ${www.length} adresów.`); zapamietajWyslane(); }
     catch { komunikat('Przeglądarka nie pozwoliła skopiować – użyj pobierania pliku.'); }
   };
   $('#streszczone').onclick = () => {
-    const wpisy = Magazyn.wczytaj();
+    const wpisy = Magazyn.widoczne();
     const ids = wyslaneDoStreszczenia().filter(id => wpisy.some(w => w.id === id && w.status === 'do_streszczenia'));
     if (!confirm(`Przenieść ${ids.length} wpisów ze „Streścić” do Archiwum?\nCiekawe przesuń najpierw do „Zgłębić”.`)) return;
     Magazyn.zmienStatusWielu(ids, 'archiwum');
@@ -673,10 +686,10 @@ document.addEventListener('DOMContentLoaded', () => {
     pokazStanEksportu();
   };
   $('#eksport-md').onclick = () =>
-    Eksport.pobierz(`Potok-${Eksport.dzien()}.md`, Eksport.markdown(Magazyn.wczytaj()), 'text/markdown');
+    Eksport.pobierz(`Potok-${Eksport.dzien()}.md`, Eksport.markdown(Magazyn.widoczne()), 'text/markdown');
   // Tylko lista „Zapisać do Obsidian” – do wrzucenia prosto do skarbca.
   $('#eksport-obsidian').onclick = () => {
-    const lista = Magazyn.wczytaj().filter(w => w.status === 'obsidian');
+    const lista = Magazyn.widoczne().filter(w => w.status === 'obsidian');
     if (!lista.length) return komunikat('Lista „Zapisać do Obsidian” jest pusta.');
     Eksport.pobierz(`Do-Obsidiana-${Eksport.dzien()}.md`, Eksport.markdown(lista), 'text/markdown');
   };

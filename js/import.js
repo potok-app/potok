@@ -209,13 +209,12 @@ const Import = {
    * Podpowiedź 🏠: oznaczenia „(Dom)”, „(Claude-dom)”, „-dom”, „prywatne”.
    */
   sugerujPrywatne(tekst) {
-    const t = (tekst || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    return /\bdom\b|-dom\b|prywatn/.test(t);
+    return czyWpisPrywatny({ tekst });   // reguła w scal.js – ta sama w skrypcie Google
   },
 
   /** Czy wpis jest „tylko prywatnie”: Twój wybór, a bez wyboru – podpowiedź z tekstu. */
   czyPrywatne(w) {
-    return typeof w.prywatne === 'boolean' ? w.prywatne : this.sugerujPrywatne(w.tekst);
+    return czyWpisPrywatny(w);
   },
 
   /** Czytelny opis z samego adresu, np. „YouTube · abc123XYZ_0”, „plik: raport.pdf”. */

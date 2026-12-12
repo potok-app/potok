@@ -12,7 +12,9 @@
    - „stary skrypt” (wersje 1–9: pobierz → połącz → zapisz) – udawany tutaj,
      tak jak działa skrypt na Drive, dopóki nie zostanie zaktualizowany,
    - „skrypt v11” – PRAWDZIWY skrypt-google/Kod.gs uruchomiony w Node
-     (testy/udawany-google.js); łączenie danych po stronie skryptu.
+     (testy/udawany-google.js); łączenie danych po stronie skryptu
+     (nazwa trybu historyczna – to zawsze aktualna wersja skryptu).
+   W obu trybach: komputer służbowy nie trzyma i nie pokazuje wpisów 🏠.
    (Dawny sposób przez Google Cloud usunięty 16.11.2026.)
 
    Użycie: node testy/e2e-drive.js */
@@ -236,6 +238,11 @@ async function scenariusz(przegladarka, tryb) {
     console.log('9. Skrypt v11: bez prośby o aktualizację, kopia dzienna jest, zmiana wysłana jednym zapytaniem.');
 
     // 11. Komputer służbowy: przyłączony kodem z listy, potem zdalnie odłączony i wyczyszczony.
+    //     Wcześniej na komputerze domowym jeden wpis dostaje 🏠 – do pracy nie może trafić.
+    const domowy = await komp.s.evaluate(() => { const w = Magazyn.wczytaj().find(x => x.url && !Import.czyPrywatne(x)); Magazyn.ustawPrywatne(w.id, true); return w; });
+    await czekajWysylke(komp.s);
+    assert.strictEqual(plikNaDrive().wpisy.find(w => w.id === domowy.id).prywatne, true, '🏠 nie dotarł na Dysk');
+    const prywatneNaDysku = () => plikNaDrive().wpisy.filter(w => w.prywatne === true || (w.prywatne === undefined && /\bdom\b|prywatn/i.test(w.tekst || ''))).length;
     await komp.s.fill('#nazwa-nowego', 'Komputer w pracy');
     await komp.s.check('#nowe-sluzbowe');
     await komp.s.click('#utworz-kod');
@@ -247,8 +254,33 @@ async function scenariusz(przegladarka, tryb) {
     await praca.s.fill('#skrypt-adres', kodPraca);
     await praca.s.click('#polacz-skrypt');
     await czekajNa(praca.s, /zapisane/);
-    assert.strictEqual(await praca.s.evaluate(() => Magazyn.wczytaj().length), plikNaDrive().wpisy.length, 'komputer w pracy nie pobrał wpisów');
+    assert.strictEqual(await praca.s.evaluate(() => Magazyn.wczytaj().length), plikNaDrive().wpisy.length - prywatneNaDysku(), 'komputer w pracy nie pobrał wpisów');
     assert(!(await praca.s.isVisible('#urzadzenia')), 'komputer służbowy widzi listę urządzeń');
+    // 🏠 z domu: nie ma go w przeglądarce w pracy (ani w pamięci, ani na ekranie), a Dysk ma wszystko.
+    assert(!JSON.stringify(await praca.s.evaluate(() => ({ ...localStorage }))).includes(domowy.id), 'wpis 🏠 trafił do przeglądarki w pracy');
+    await praca.s.click('nav [data-widok=listy]');
+    await praca.s.click('#statusy [data-lista=skrzynka]');
+    assert(await praca.s.locator('#lista [data-dom]').count() > 0, 'lista w pracy pusta');
+    assert.strictEqual(await praca.s.locator(`#lista [data-dom="${domowy.id}"]`).count(), 0, 'wpis 🏠 widać w pracy');
+    // W pracy: nowy link od razu oznaczony 🏠 → znika z ekranu, idzie na Dysk, nie zostaje w przeglądarce.
+    const ileNaDysku = plikNaDrive().wpisy.length;
+    await praca.s.click('nav [data-widok=dodaj]');
+    await praca.s.fill('#nowy-url', 'https://example.com/sekret-z-pracy');
+    await praca.s.click('#form-dodaj button');
+    await praca.s.click('nav [data-widok=listy]');
+    await praca.s.click('#statusy [data-lista=skrzynka]');
+    await praca.s.fill('#szukaj', 'sekret-z-pracy');
+    await praca.s.click('#lista [data-dom]');
+    assert.strictEqual(await praca.s.locator('#lista [data-dom]').count(), 0, 'wpis oznaczony 🏠 dalej widać w pracy');
+    assert(/zobaczysz go w domu/i.test(await praca.s.textContent('#komunikat')), 'brak wyjaśnienia, gdzie zniknął wpis');
+    await praca.s.waitForFunction(() => !Magazyn.wczytaj().some(w => w.url === 'https://example.com/sekret-z-pracy'), null, { timeout: 10000 });
+    const zPracy = plikNaDrive().wpisy.find(w => w.url === 'https://example.com/sekret-z-pracy');
+    assert(zPracy && zPracy.prywatne === true, 'wpis 🏠 z pracy nie dotarł na Dysk');
+    assert.strictEqual(plikNaDrive().wpisy.length, ileNaDysku + 1, 'na Dysku ubyło wpisów');
+    await praca.s.fill('#szukaj', '');
+    await komp.s.click('#stan-sync'); await czekajNa(komp.s, /zapisane/);
+    assert(await komp.s.evaluate(() => Magazyn.wczytaj().some(w => w.url === 'https://example.com/sekret-z-pracy' && w.prywatne === true)), 'w domu nie widać wpisu 🏠 z pracy');
+    console.log('11a. Komputer służbowy nie dostaje wpisów 🏠; oznaczony w pracy idzie na Dysk i znika z ekranu.');
     // Lista na komputerze domowym: telefon, komputer w pracy (💼) i ten komputer.
     await komp.s.click('nav [data-widok=dodaj]');
     await komp.s.click('nav [data-widok=eksport]');
@@ -292,7 +324,7 @@ async function scenariusz(przegladarka, tryb) {
     await komp.s.waitForSelector('#skrypt-aktualizacja', { state: 'visible', timeout: 10000 });
     await komp.s.click('#pokaz-nowy-skrypt');
     const nowy = await komp.s.inputValue('#nowy-skrypt-tekst');
-    assert(nowy.includes("const KLUCZ = 'TAJNY-KLUCZ'") && nowy.includes('WERSJA_SKRYPTU = 11') && nowy.includes('function sprawdzTytuly') && nowy.includes('function wlaczStreszczenia') && nowy.includes('function scalWpisy'), 'nowy skrypt bez klucza, wersji albo scalania');
+    assert(nowy.includes("const KLUCZ = 'TAJNY-KLUCZ'") && nowy.includes('WERSJA_SKRYPTU = 12') && nowy.includes('function sprawdzTytuly') && nowy.includes('function wlaczStreszczenia') && nowy.includes('function scalWpisy'), 'nowy skrypt bez klucza, wersji albo scalania');
     // Skrypt w wersji 3 (tytuły działają, streszczeń brak) – ramka dalej prosi o wersję 4.
     drive.wersjaSkryptu = 3;
     // Tytuły innych stron niż YouTube – tylko po włączeniu (domyślnie wyłączone).
@@ -377,6 +409,29 @@ async function scenariusz(przegladarka, tryb) {
     assert.strictEqual(zapisany.status, 'szczegolowo', 'decyzja „Streścić szczegółowo” nie trafiła na Drive');
     assert(!JSON.stringify(plikNaDrive()).includes('Film o <testach>'), 'streszczenie nie powinno trafiać do Potok.json');
     console.log('10. Streszczenia AI: widać je przy wpisie, „→ Streścić szczegółowo” trafia na Drive.');
+  }
+
+  if (tryb !== 'v11') {
+    // 12. Starszy skrypt (bez filtra 🏠): aplikacja w pracy sama pomija wpisy 🏠
+    //     i nie trzyma ich u siebie, a z Dysku nic nie znika.
+    const dom = await komp.s.evaluate(() => { const w = Magazyn.wczytaj().find(x => x.url && !Import.czyPrywatne(x)); Magazyn.ustawPrywatne(w.id, true); return w; });
+    await czekajWysylke(komp.s);
+    drive.streszczenia.push({ id: dom.id, krotkie: { tekst: 'Prywatne streszczenie', model: 'x', data: new Date().toISOString() }, zmieniono: new Date().toISOString() });
+    const ileNaDysku = plikNaDrive().wpisy.length;
+    const praca = await urzadzenie(przegladarka, {});
+    await praca.s.click('nav [data-widok=eksport]');
+    await praca.s.click('[data-urzadzenie=sluzbowe]');
+    await praca.s.fill('#skrypt-adres', kodPolaczenia);
+    await praca.s.click('#polacz-skrypt');
+    await czekajNa(praca.s, /zapisane/);
+    await praca.s.waitForFunction(() => !Streszczenia.trwa && Streszczenia.pamiec().od, null, { timeout: 10000 });
+    const lokalnie = JSON.stringify(await praca.s.evaluate(() => ({ ...localStorage })));
+    assert(!lokalnie.includes(dom.id) && !lokalnie.includes('Prywatne streszczenie'), 'wpis 🏠 albo jego streszczenie zostały w przeglądarce w pracy');
+    assert(await praca.s.evaluate(() => Magazyn.wczytaj().length) > 0, 'praca nie pobrała zwykłych wpisów');
+    assert.strictEqual(plikNaDrive().wpisy.length, ileNaDysku, 'na Dysku ubyło wpisów');
+    assert.deepStrictEqual(praca.bledy, [], 'błędy JavaScript na komputerze w pracy');
+    await praca.k.close();
+    console.log('12. Stary skrypt: komputer służbowy sam pomija wpisy 🏠 i ich streszczenia; Dysk bez zmian.');
   }
 
   assert.deepStrictEqual([...komp.bledy, ...tel.bledy], [], 'błędy JavaScript na stronie');

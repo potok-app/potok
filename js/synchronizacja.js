@@ -18,6 +18,9 @@
      połączone kodem z kluczem głównym samo prosi o własny klucz (zarejestruj)
      i zapomina klucz główny. Odłączone (z listy w Pliki na innym urządzeniu)
      dostaje od skryptu „odlaczone” i czyści z przeglądarki wszystko o Potoku,
+   - komputer służbowy (od 12.2026) nie trzyma wpisów 🏠: skrypt 12+ ich
+     nie wysyła, a po udanej synchronizacji aplikacja usuwa je z tej
+     przeglądarki (są już na Drive). Na ekranie nie pokazuje ich nigdy,
    - synchronizacja rusza sama: przy otwarciu aplikacji, chwilę po każdej
      zmianie i gdy wraca internet. Bez internetu zmiany czekają w kolejce
      („do wysłania”) – nic nie trzeba pamiętać.
@@ -27,7 +30,7 @@
    ===================================================================== */
 
 // Najnowsza wersja skryptu Google, jaką zna ta aplikacja (skrypt-google/Kod.gs).
-const NAJNOWSZY_SKRYPT = 11;
+const NAJNOWSZY_SKRYPT = 12;
 // Wersja formatu danych (pole „wersja” w Potok.json). Nowsza = zapisana przez
 // nowszą aplikację – wtedy ta (stara) wersja nic nie wysyła.
 const WERSJA_DANYCH = 1;
@@ -238,8 +241,11 @@ const Synchronizacja = {
         Magazyn.zapisz(wpisy, false);               // u siebie, bez oznaczania „do wysłania”
         if (inneNizZdalne) await this.doSkryptu({ akcja: 'zapisz', tresc: this.tresc(wpisy) });
       }
-      if (Magazyn.licznikZmian() === licznik) Magazyn.wyslano();
-      else this.ponow = true;
+      if (Magazyn.licznikZmian() === licznik) {
+        Magazyn.wyslano();
+        // Służbowy: wszystko stąd jest już na Drive – wpisy 🏠 nie zostają tutaj.
+        Magazyn.schowajPrywatne();
+      } else this.ponow = true;
       this.ostatnio = new Date();
       this.ustawStan('zapisane');
       window.dispatchEvent(new Event('potok-odswiez'));   // ekran pokaże nowe dane
