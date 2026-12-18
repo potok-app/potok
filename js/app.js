@@ -24,7 +24,7 @@ function esc(t) {
 }
 
 // Numer wersji aplikacji – podbijaj razem z WERSJA w sw.js.
-const WERSJA_APLIKACJI = 33;
+const WERSJA_APLIKACJI = 34;
 
 // Krótki komunikat na dole ekranu. Opcjonalnie z przyciskiem (np. „Cofnij”).
 function komunikat(tekst, przycisk = null, czas = 3500) {
@@ -242,6 +242,57 @@ function pokazListy() {
     cele: DECYZJE_LISTY,
     el: { statusy: $('#statusy'), lista: $('#lista'), szukaj: $('#szukaj'), podsumowanie: $('#podsumowanie-listy') },
   });
+  pokazPasekSmiesznych();
+}
+
+/* ------------- Śmieszne → plik Smieszne.txt na Drive -------------- */
+
+/**
+ * Pasek nad listą „Śmieszne”: przycisk zrzuca wszystkie jej wpisy na koniec
+ * pliku Potok/Smieszne.txt na Google Drive (robi to skrypt Google, wersja 13+),
+ * a po udanym zapisie przenosi je do Archiwum (z „Cofnij”).
+ */
+function pokazPasekSmiesznych() {
+  const pasek = $('#smieszne-pasek');
+  pasek.hidden = aktywna.potok !== 'smieszne';
+  if (pasek.hidden) return;
+  const ile = Magazyn.widoczne().filter(w => w.status === 'smieszne').length;
+  const v = Synchronizacja.zapamietanaWersja();
+  const uwaga = !Synchronizacja.skrypt() ? 'Najpierw połącz Potok z Google Drive (Pliki → Google Drive).'
+    : v > 0 && v < 13 ? 'Potrzebny skrypt Google w wersji 13 – instrukcja w Pliki → Google Drive.'
+    : '';
+  const przycisk = $('#zrzuc-smieszne');
+  przycisk.textContent = `📄 Zrzuć ${ile} do Smieszne.txt na Dysku i przenieś do Archiwum`;
+  przycisk.disabled = !ile || !!uwaga || zrzucanieSmiesznych;
+  $('#smieszne-uwaga').textContent = uwaga;
+  $('#smieszne-uwaga').hidden = !uwaga;
+}
+
+let zrzucanieSmiesznych = false;
+async function zrzucSmieszne() {
+  if (zrzucanieSmiesznych) return;
+  if (!navigator.onLine) return komunikat('Bez internetu nie da się zapisać na Dysku – spróbuj po powrocie sieci.');
+  // Bierzemy listę z chwili kliknięcia: do Archiwum idzie dokładnie to, co trafiło do pliku.
+  const lista = Magazyn.widoczne().filter(w => w.status === 'smieszne');
+  if (!lista.length) return;
+  zrzucanieSmiesznych = true;
+  pokazPasekSmiesznych();
+  $('#zrzuc-smieszne').textContent = 'Zapisuję na Dysku…';
+  try {
+    const odp = await Synchronizacja.dopiszSmieszne(lista);
+    const ids = lista.map(w => w.id);
+    Magazyn.zmienStatusWielu(ids, 'archiwum');
+    komunikat(`Zapisano w ${odp.plik || 'Potok/Smieszne.txt'}: ${odp.dopisane}${odp.pominiete ? ` (już były: ${odp.pominiete})` : ''}. Przeniesiono ${ids.length} do Archiwum.`, {
+      etykieta: 'Cofnij',
+      // Cofa tylko przeniesienie – linijki w pliku zostają (plik tylko rośnie).
+      akcja: () => { Magazyn.zmienStatusWielu(ids, 'smieszne'); komunikat('Przywrócono do „Śmieszne” (w pliku zostały).'); pokazWidok(aktualnyWidok); },
+    }, 8000);
+  } catch (e) {
+    komunikat('Nie udało się zapisać na Dysku: ' + e.message + '. Wpisy zostały w „Śmieszne”.', null, 8000);
+  } finally {
+    zrzucanieSmiesznych = false;
+    pokazWidok(aktualnyWidok);
+  }
 }
 
 /* ------------------------ Do zrobienia ---------------------------- */
@@ -533,6 +584,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   $('#szukaj').oninput = pokazListy;
+  $('#zrzuc-smieszne').onclick = zrzucSmieszne;
 
   // Synchronizacja z Google Drive.
   $('#stan-sync').onclick = kliknijSync;
@@ -615,6 +667,7 @@ document.addEventListener('DOMContentLoaded', () => {
     Synchronizacja.synchronizuj();
   };
   window.addEventListener('potok-stan-synchronizacji', pokazStanSync);
+  window.addEventListener('potok-stan-synchronizacji', () => { if (aktualnyWidok === 'listy') pokazPasekSmiesznych(); });
   // Po pobraniu zmian z innego urządzenia – odśwież to, co widać (poza formularzem).
   window.addEventListener('potok-odswiez', () => { if (aktualnyWidok !== 'dodaj') pokazWidok(aktualnyWidok); });
 

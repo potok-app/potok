@@ -20,6 +20,7 @@ function nowyGoogle(klucz = 'tajny') {
     const f = {
       nazwa, pliki, podfoldery, rodzic, kosz: false,
       getId: () => 'f-' + nazwa,
+      getName: () => nazwa,
       isTrashed: () => f.kosz || !!(rodzic && rodzic.isTrashed()),
       getFilesByName: n => iterator(pliki.filter(p => p.nazwa === n)),
       getFiles: () => iterator(pliki.slice()),

@@ -109,3 +109,6 @@ label.zaznacz input { width: 20px; height: 20px; margin: 0; }
 .lista-urzadzen li.odlaczone { opacity: .6; }
 #nowy-kod { width: 100%; }
 .odlaczone-zwiniete summary { cursor: pointer; padding: .3em 0; }
+.smieszne-pasek { margin: 8px 0; }
+.smieszne-pasek button { width: 100%; }
+.smieszne-pasek .pomoc { margin: 4px 0 0; }

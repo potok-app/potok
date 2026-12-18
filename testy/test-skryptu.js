@@ -62,13 +62,13 @@ assert.deepStrictEqual(zapytaj(g, { klucz: 'tajny', akcja: 'opis', url: 'https:/
 const strony = g.strony; g.strony = new Proxy({}, { get: () => { throw new Error('Nie masz uprawnień do wywołania UrlFetchApp.fetch'); } });
 assert.match(zapytaj(g, { klucz: 'tajny', akcja: 'opis', url: 'https://example.com/artykul' }).problem, /uprawnień/);
 g.strony = strony;
-assert.deepStrictEqual(zapytaj(g, { klucz: 'tajny', akcja: 'wersja' }), { wersja: 12 });
+assert.deepStrictEqual(zapytaj(g, { klucz: 'tajny', akcja: 'wersja' }), { wersja: 13 });
 assert.deepStrictEqual(zapytaj(g, { klucz: 'zly', akcja: 'wersja' }), { blad: 'zły klucz' });
 g.strony['https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=jNQXAC9IVRw')] = { tekst: JSON.stringify({ title: 'Me at the zoo', author_name: 'jawed' }) };
 assert.strictEqual(g.sprawdzTytuly().tytul, 'Me at the zoo');
 assert.deepStrictEqual(zapytaj(g, { klucz: 'tajny', akcja: 'opis', url: 'file:///C:/x' }), { blad: 'zły adres' });
 assert.deepStrictEqual(zapytaj(g, { klucz: 'zly', akcja: 'opis', url: yt }), { blad: 'zły klucz' });
-assert.strictEqual(JSON.parse(g.doGet().tekst).wersja, 12);
+assert.strictEqual(JSON.parse(g.doGet().tekst).wersja, 13);
 
 // 4. Streszczenia (wersja 4).
 {
@@ -386,7 +386,7 @@ assert.strictEqual(JSON.parse(g.doGet().tekst).wersja, 12);
   const g = nowyGoogle('KLUCZ-GLOWNY-1234');
   const tresc = wpisy => JSON.stringify({ wersja: 1, wpisy });
   // Klucz główny trafia do Właściwości skryptu przy pierwszym zapytaniu.
-  assert.deepStrictEqual(g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'wersja' }), { wersja: 12 });
+  assert.deepStrictEqual(g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'wersja' }), { wersja: 13 });
   assert.strictEqual(g.wlasciwosci.KLUCZ_GLOWNY, 'KLUCZ-GLOWNY-1234');
   // Telefon i komputer służbowy dostają własne klucze.
   const tel = g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'zarejestruj', nazwa: 'Telefon', typ: 'prywatne' });
@@ -410,7 +410,7 @@ assert.strictEqual(JSON.parse(g.doGet().tekst).wersja, 12);
   assert(!JSON.stringify(lista).includes(pr.klucz));
   // Nowe urządzenie (np. Pobieracz) – kod tworzy telefon.
   const nowe = g.zapytaj({ klucz: tel.klucz, akcja: 'noweUrzadzenie', nazwaNowego: 'Pobieracz YT' });
-  assert.deepStrictEqual(g.zapytaj({ klucz: nowe.klucz, akcja: 'wersja' }), { wersja: 12 });
+  assert.deepStrictEqual(g.zapytaj({ klucz: nowe.klucz, akcja: 'wersja' }), { wersja: 13 });
   // Odłączenie: służbowy nic już nie dostaje i słyszy „wyczyść się”.
   assert.deepStrictEqual(g.zapytaj({ klucz: tel.klucz, akcja: 'odlacz', id: pr.id }), { ok: true });
   for (const akcja of ['wersja', 'pobierz', 'synchronizuj', 'opis', 'streszczenia', 'doTranskrypcji'])
@@ -424,10 +424,10 @@ assert.strictEqual(JSON.parse(g.doGet().tekst).wersja, 12);
   assert.match(g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'zmienKluczGlowny' }).blad, /własny klucz/);
   assert.deepStrictEqual(g.zapytaj({ klucz: tel.klucz, akcja: 'zmienKluczGlowny' }), { ok: true });
   assert.deepStrictEqual(g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'wersja' }), { blad: 'zły klucz' });
-  assert.deepStrictEqual(g.zapytaj({ klucz: tel.klucz, akcja: 'wersja' }), { wersja: 12 });
+  assert.deepStrictEqual(g.zapytaj({ klucz: tel.klucz, akcja: 'wersja' }), { wersja: 13 });
   // Zapomniany klucz główny: funkcja w edytorze daje nowy.
   const k = g.nowyKluczGlowny();
-  assert.deepStrictEqual(g.zapytaj({ klucz: k, akcja: 'wersja' }), { wersja: 12 });
+  assert.deepStrictEqual(g.zapytaj({ klucz: k, akcja: 'wersja' }), { wersja: 13 });
   // Skrypt bez wstawionego klucza (znacznik) nie wpuszcza nikogo z tym znacznikiem.
   const g2 = nowyGoogle('WSTAW_KLUCZ');
   assert.deepStrictEqual(g2.zapytaj({ klucz: 'WSTAW_KLUCZ', akcja: 'wersja' }), { blad: 'zły klucz' });
@@ -490,4 +490,32 @@ assert.strictEqual(JSON.parse(g.doGet().tekst).wersja, 12);
   assert.strictEqual(g.blokady(), 0, 'blokada nie została zwolniona');
 }
 
-console.log('Skrypt Google: OK (klucz, tworzenie pliku, zapis/odczyt, polskie znaki, blokada, tytuły linków, bezpieczniki zapisu v10, kopie dzienne, synchronizuj, kosz, urządzenia i odłączanie v11, służbowy bez 🏠 v12, streszczenia: Gemini, YouTube, paywall, limity, Ollama, harmonogram)');
+// Wersja 13: „dopiszSmieszne” – lista Śmieszne na koniec pliku Potok/Smieszne.txt.
+{
+  const g = nowyGoogle();
+  const smieszne = () => (g.potok().pliki.find(p => p.nazwa === 'Smieszne.txt') || {}).tresc;
+  assert.deepStrictEqual(g.zapytaj({ klucz: 'zly', akcja: 'dopiszSmieszne', wpisy: [{ url: 'https://x.pl' }] }), { blad: 'zły klucz' });
+  assert.deepStrictEqual(g.zapytaj({ klucz: 'tajny', akcja: 'dopiszSmieszne', wpisy: [] }), { blad: 'brak wpisów do zapisania' });
+  const o1 = g.zapytaj({ klucz: 'tajny', akcja: 'dopiszSmieszne', wpisy: [
+    { url: 'https://youtu.be/kot', tytul: 'Kot gra\nna pianinie', dodano: '2026-11-08T10:00:00.000Z' },
+    { url: '', tekst: 'XDDD żart bez linku' },
+    { url: 'javascript:alert(1)', tytul: 'zły adres' },
+  ] });
+  assert.deepStrictEqual(o1, { ok: true, dopisane: 3, pominiete: 0, plik: 'Potok/Smieszne.txt' });
+  const linie1 = smieszne().split('\n');
+  assert.match(linie1[0], /^--- \d{4}-\d{2}-\d{2}/);
+  assert.deepStrictEqual(linie1.slice(1), ['https://youtu.be/kot – Kot gra na pianinie (dodano 2026-11-08)', 'XDDD żart bez linku', 'zły adres', '']);
+  // Drugi zrzut dopisuje na końcu; link już zapisany nie wchodzi drugi raz.
+  const o2 = g.zapytaj({ klucz: 'tajny', akcja: 'dopiszSmieszne', wpisy: [{ url: 'https://youtu.be/kot', tytul: 'Kot' }, { url: 'https://x.pl/mem' }] });
+  assert.deepStrictEqual([o2.dopisane, o2.pominiete], [1, 1]);
+  assert(smieszne().startsWith(linie1.join('\n')), 'stara treść pliku się zmieniła');
+  assert(smieszne().endsWith('\nhttps://x.pl/mem\n'));
+  assert.strictEqual(g.potok().pliki.filter(p => p.nazwa === 'Smieszne.txt').length, 1, 'drugi plik Smieszne.txt');
+  // Same powtórki – plik bez zmian.
+  const przed = smieszne();
+  assert.strictEqual(g.zapytaj({ klucz: 'tajny', akcja: 'dopiszSmieszne', wpisy: [{ url: 'https://x.pl/mem' }] }).dopisane, 0);
+  assert.strictEqual(smieszne(), przed);
+  assert.strictEqual(g.blokady(), 0, 'blokada nie została zwolniona');
+}
+
+console.log('Skrypt Google: OK (klucz, tworzenie pliku, zapis/odczyt, polskie znaki, blokada, tytuły linków, bezpieczniki zapisu v10, kopie dzienne, synchronizuj, kosz, urządzenia i odłączanie v11, służbowy bez 🏠 v12, Smieszne.txt v13, streszczenia: Gemini, YouTube, paywall, limity, Ollama, harmonogram)');

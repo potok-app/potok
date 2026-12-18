@@ -45,14 +45,17 @@
    ani ich streszczeń (pobierz / synchronizuj / streszczenia). Wpisy, których
    służbowy nie ma, zostają w pliku – łączenie nigdy ich nie usuwa. Urządzenie
    raz zgłoszone jako służbowe zostaje służbowe (żeby wpisy 🏠 zobaczyć,
-   trzeba je połączyć nowym kodem jako prywatne). */
+   trzeba je połączyć nowym kodem jako prywatne).
+   Wersja 13 (12.2026): akcja „dopiszSmieszne” – przycisk na liście „Śmieszne”
+   dopisuje jej linki na koniec pliku Potok/Smieszne.txt (link już zapisany
+   w pliku nie jest dopisywany drugi raz). Aplikacja przenosi je potem do Archiwum. */
 
 const KLUCZ = 'WSTAW_KLUCZ';   // aplikacja wstawia tu Twój tajny klucz
-const WERSJA_SKRYPTU = 12;
+const WERSJA_SKRYPTU = 13;
 const WERSJA_DANYCH = 1;               // format pliku Potok.json
 const LIMIT_TRESCI = 20 * 1024 * 1024; // 20 MB – dużo więcej niż potrzeba
 
-/** Zapytanie z aplikacji: { klucz, nazwa?, typ?, akcja: 'zarejestruj' | 'urzadzenia' | 'noweUrzadzenie' | 'odlacz' | 'zmienKluczGlowny' | 'pobierz' | 'zapisz' | 'synchronizuj' | 'opis' | 'wersja' | 'streszczenia' | 'streszczTeraz' | 'zapiszGotowe' | 'doTranskrypcji', tresc?, url?, od?, id?, rodzaj? } */
+/** Zapytanie z aplikacji: { klucz, nazwa?, typ?, akcja: 'zarejestruj' | 'urzadzenia' | 'noweUrzadzenie' | 'odlacz' | 'zmienKluczGlowny' | 'pobierz' | 'zapisz' | 'synchronizuj' | 'opis' | 'wersja' | 'streszczenia' | 'streszczTeraz' | 'zapiszGotowe' | 'doTranskrypcji' | 'dopiszSmieszne', tresc?, url?, od?, id?, rodzaj? } */
 function doPost(e) {
   let dane;
   try { dane = JSON.parse(e.postData.contents); } catch (x) { return wynik({ blad: 'złe dane' }); }
@@ -72,6 +75,7 @@ function doPost(e) {
   if (dane.akcja === 'streszczTeraz') return wynik(streszczTeraz(dane));
   if (dane.akcja === 'zapiszGotowe') return wynik(zapiszGotowe(dane));
   if (dane.akcja === 'doTranskrypcji') return wynik(doTranskrypcji());
+  if (dane.akcja === 'dopiszSmieszne') return wynik(dopiszSmieszne(dane.wpisy));
 
   if (['pobierz', 'zapisz', 'synchronizuj'].indexOf(dane.akcja) < 0) return wynik({ blad: 'nieznana akcja' });
 
@@ -691,6 +695,56 @@ function doTranskrypcji() {
     }
   }
   return { filmy };
+}
+
+/* ====================== ŚMIESZNE (wersja 13) ======================
+   Przycisk „Zrzuć do Smieszne.txt” na liście „Śmieszne” wysyła jej wpisy:
+   [{ url, tytul, tekst, dodano }]. Każdy dostaje jedną linijkę na końcu
+   pliku Potok/Smieszne.txt (np. „https://… – Kot gra na pianinie (dodano 2026-11-08)”),
+   a całe dopisanie poprzedza linijka z datą. Link, który już jest w pliku,
+   nie jest dopisywany drugi raz (np. gdy odpowiedź nie dotarła i przycisk
+   kliknięto ponownie). Pliku nic nie skraca – tylko dopisujemy. */
+
+const MAKS_SMIESZNYCH = 2000;   // wpisów w jednym zrzucie
+
+function dopiszSmieszne(wpisy) {
+  if (!Array.isArray(wpisy) || !wpisy.length) return { blad: 'brak wpisów do zapisania' };
+  if (wpisy.length > MAKS_SMIESZNYCH) return { blad: 'za dużo wpisów naraz (najwyżej ' + MAKS_SMIESZNYCH + ')' };
+  const jednaLinia = function (t, ile) { return String(t || '').replace(/\s+/g, ' ').trim().slice(0, ile); };
+  const blokada = LockService.getScriptLock();
+  blokada.waitLock(20000);
+  try {
+    const potok = plikPotoku();
+    if (potok.blad) return potok;
+    const folder = folderPotoku(potok);
+    let plik = null;
+    const pliki = folder.getFilesByName('Smieszne.txt');
+    while (pliki.hasNext()) { const p = pliki.next(); if (!p.isTrashed()) { plik = p; break; } }
+    const stara = plik ? plik.getBlob().getDataAsString('UTF-8') : '';
+    const juzSa = {};
+    stara.split('\n').forEach(function (l) { const url = l.split(' ')[0]; if (/^https?:\/\//i.test(url)) juzSa[url] = true; });
+    const linie = [];
+    let pominiete = 0;
+    wpisy.forEach(function (w) {
+      if (!w) return;
+      const url = /^https?:\/\//i.test(String(w.url || '')) ? jednaLinia(w.url, 2000) : '';
+      const opis = jednaLinia(w.tytul, 300) || jednaLinia(w.tekst, 300);
+      if (!url && !opis) return;
+      if (url && juzSa[url]) { pominiete++; return; }
+      if (url) juzSa[url] = true;
+      const dodano = /^\d{4}-\d{2}-\d{2}/.test(String(w.dodano || '')) ? ' (dodano ' + String(w.dodano).slice(0, 10) + ')' : '';
+      linie.push((url ? url + (opis && opis !== url ? ' – ' + opis : '') : opis) + dodano);
+    });
+    if (linie.length) {
+      const naglowek = '--- ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm') + ' ---';
+      const nowa = (stara && !/\n$/.test(stara) ? stara + '\n' : stara) + (stara ? '\n' : '') + naglowek + '\n' + linie.join('\n') + '\n';
+      if (plik) plik.setContent(nowa);
+      else folder.createFile('Smieszne.txt', nowa, 'text/plain');
+    }
+    return { ok: true, dopisane: linie.length, pominiete: pominiete, plik: folder.getName() + '/Smieszne.txt' };
+  } finally {
+    blokada.releaseLock();
+  }
 }
 
 /** Długość filmu z YouTube w sekundach (ze strony filmu) albo null, gdy się nie da sprawdzić. */

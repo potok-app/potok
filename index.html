@@ -50,6 +50,11 @@
       <p id="podsumowanie-listy" class="pomoc"></p>
       <div id="statusy" class="statusy"></div>
       <input id="szukaj" type="search" placeholder="Szukaj w tytułach i adresach…">
+      <!-- Tylko na liście „Śmieszne”: zrzut do pliku Smieszne.txt na Drive i przeniesienie do Archiwum. -->
+      <div id="smieszne-pasek" class="smieszne-pasek" hidden>
+        <button id="zrzuc-smieszne"></button>
+        <p id="smieszne-uwaga" class="pomoc"></p>
+      </div>
       <ul id="lista" class="lista"></ul>
     </section>
 
@@ -133,7 +138,7 @@
             <span>Pobieraj tytuły także stron innych niż YouTube. Skrypt Google otwiera wtedy te linki ze swoich serwerów. Wpisy 🏠, komputer służbowy i linki „potwierdź / wypisz się” są zawsze pomijane.</span></label>
           <!-- Pokazywane, gdy skrypt Google jest starszy niż aplikacja (wersja < 11). -->
           <div id="skrypt-aktualizacja" class="ramka" hidden>
-            <p><b>Zaktualizuj skrypt Google do wersji 12</b>: komputer służbowy w ogóle nie dostaje wpisów 🏠 (wersja 12), osobny kod dla każdego urządzenia i zdalne „Odłącz i wyczyść” (np. komputer służbowy), codzienna kopia pliku na Dysku, odrzucanie zapisów, które gubiłyby wpisy, bezpieczniejsze łączenie danych z kilku urządzeń, a także streszczenia AI („Streść teraz” przy wpisie albo same co godzinę). Adres zostaje ten sam. Jeśli masz już wersję 4–10 z kluczem Gemini, wystarczą kroki 1, 2, 5 i 6.</p>
+            <p><b>Zaktualizuj skrypt Google do wersji 13</b>: przycisk „Zrzuć do Smieszne.txt” na liście Śmieszne (wersja 13), komputer służbowy w ogóle nie dostaje wpisów 🏠 (wersja 12), osobny kod dla każdego urządzenia i zdalne „Odłącz i wyczyść” (np. komputer służbowy), codzienna kopia pliku na Dysku, odrzucanie zapisów, które gubiłyby wpisy, bezpieczniejsze łączenie danych z kilku urządzeń, a także streszczenia AI („Streść teraz” przy wpisie albo same co godzinę). Adres zostaje ten sam. Jeśli masz już wersję 4–10 z kluczem Gemini, wystarczą kroki 1, 2, 5 i 6.</p>
             <ol class="kroki">
               <li><button id="pokaz-nowy-skrypt">Pokaż nowy skrypt</button>
                 <div id="nowy-skrypt-pole" hidden>
