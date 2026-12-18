@@ -18,7 +18,26 @@
     - 🏠 (prywatne) ma własny czas zmiany i nie przepada przez decyzję
       podjętą na drugim urządzeniu; tak samo pobrany tytuł,
     - wpis bez poprawnego identyfikatora (uszkodzony) zostaje bez zmian.
+
+   Tu są też czyWpisPrywatny i bezPrywatnych: od 12.2026 komputer służbowy
+   w ogóle nie dostaje wpisów 🏠 (skrypt ich nie wysyła, aplikacja ich nie
+   pokazuje). Wpisów, których służbowy nie przysłał, scalanie nie usuwa –
+   wpis tylko po jednej stronie zawsze zostaje.
    ===================================================================== */
+
+/** Czy wpis jest 🏠 „tylko prywatnie”: Twój wybór (pole prywatne),
+    a bez wyboru – podpowiedź z tekstu („dom”, „-dom”, „prywatne”). */
+function czyWpisPrywatny(w) {
+  if (!w || typeof w !== 'object') return false;
+  if (typeof w.prywatne === 'boolean') return w.prywatne;
+  const t = String(w.tekst || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return /\bdom\b|-dom\b|prywatn/.test(t);
+}
+
+/** Lista bez wpisów 🏠 – to, co może zobaczyć komputer służbowy. */
+function bezPrywatnych(wpisy) {
+  return wpisy.filter(w => !czyWpisPrywatny(w));
+}
 
 /** Kiedy wpis zmienił się ostatnio (tekst daty ISO; porównywany jak tekst). */
 function czasZmianyWpisu(w) {

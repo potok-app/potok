@@ -7,6 +7,8 @@
 
    ZASADA: nic nigdy nie jest usuwane. W tym pliku celowo NIE MA
    funkcji kasowania wpisu. „Archiwum” to zwykły status.
+   Jedyny wyjątek: schowajPrywatne – komputer służbowy oddaje wpisy 🏠
+   na Google Drive i nie trzyma ich u siebie (tylko gdy są już na Drive).
 
    Kształt jednego wpisu:
    {
@@ -410,6 +412,42 @@ const Magazyn = {
     localStorage.setItem(this.klucz + '.urzadzenie', rodzaj);
   },
 
+  /**
+   * Wpisy do pokazania na ekranie. Na komputerze służbowym BEZ wpisów 🏠
+   * (decyzja z 12.12.2026: firma może widzieć ekran, więc takie wpisy
+   * w ogóle się tu nie wyświetlają; są na Drive i na prywatnych urządzeniach).
+   * Do zmian w danych używaj dalej wczytaj() – ono zwraca wszystko.
+   */
+  widoczne() {
+    const wpisy = this.wczytaj();
+    return this.urzadzenie() === 'sluzbowe' ? bezPrywatnych(wpisy) : wpisy;
+  },
+
+  /**
+   * Komputer służbowy: usuwa z TEJ przeglądarki wpisy 🏠 (i ich streszczenia).
+   * Woła to tylko synchronizacja, po udanym połączeniu z Drive i tylko wtedy,
+   * gdy w trakcie nic się tu nie zmieniło – wtedy wszystkie te wpisy
+   * są już w pliku na Drive, więc nic nie ginie. Zwraca liczbę schowanych.
+   */
+  schowajPrywatne() {
+    if (this.urzadzenie() !== 'sluzbowe' || this.uszkodzone()) return 0;
+    const wpisy = this.wczytaj();
+    const zostaja = bezPrywatnych(wpisy);
+    if (zostaja.length === wpisy.length) return 0;
+    localStorage.setItem(this.klucz, JSON.stringify({ wersja: 1, wpisy: zostaja }));
+    // Streszczenia schowanych wpisów też nie zostają na tym komputerze.
+    try {
+      const k = this.klucz + '.streszczenia';
+      const p = JSON.parse(localStorage.getItem(k) || 'null');
+      if (p && p.mapa) {
+        const ids = new Set(zostaja.map(w => w.id));
+        for (const id of Object.keys(p.mapa)) if (!ids.has(id)) delete p.mapa[id];
+        localStorage.setItem(k, JSON.stringify(p));
+      }
+    } catch { /* uszkodzona pamięć streszczeń – trudno, wpisy są już schowane */ }
+    return wpisy.length - zostaja.length;
+  },
+
   /** Zmienia status wpisu i dopisuje zmianę do historii. */
   zmienStatus(id, nowyStatus) {
     this.zmienStatusWielu([id], nowyStatus);
@@ -437,7 +475,8 @@ const Magazyn = {
    * Do czasu synchronizacji z Google Drive to jest główne zabezpieczenie.
    */
   kopiaJSON() {
-    return JSON.stringify({ wersja: 1, eksport: new Date().toISOString(), wpisy: this.wczytaj() }, null, 2);
+    // Na komputerze służbowym kopia bez wpisów 🏠 (są na Drive).
+    return JSON.stringify({ wersja: 1, eksport: new Date().toISOString(), wpisy: this.widoczne() }, null, 2);
   },
 
   /**

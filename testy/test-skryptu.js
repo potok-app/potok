@@ -62,13 +62,13 @@ assert.deepStrictEqual(zapytaj(g, { klucz: 'tajny', akcja: 'opis', url: 'https:/
 const strony = g.strony; g.strony = new Proxy({}, { get: () => { throw new Error('Nie masz uprawnień do wywołania UrlFetchApp.fetch'); } });
 assert.match(zapytaj(g, { klucz: 'tajny', akcja: 'opis', url: 'https://example.com/artykul' }).problem, /uprawnień/);
 g.strony = strony;
-assert.deepStrictEqual(zapytaj(g, { klucz: 'tajny', akcja: 'wersja' }), { wersja: 11 });
+assert.deepStrictEqual(zapytaj(g, { klucz: 'tajny', akcja: 'wersja' }), { wersja: 12 });
 assert.deepStrictEqual(zapytaj(g, { klucz: 'zly', akcja: 'wersja' }), { blad: 'zły klucz' });
 g.strony['https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=jNQXAC9IVRw')] = { tekst: JSON.stringify({ title: 'Me at the zoo', author_name: 'jawed' }) };
 assert.strictEqual(g.sprawdzTytuly().tytul, 'Me at the zoo');
 assert.deepStrictEqual(zapytaj(g, { klucz: 'tajny', akcja: 'opis', url: 'file:///C:/x' }), { blad: 'zły adres' });
 assert.deepStrictEqual(zapytaj(g, { klucz: 'zly', akcja: 'opis', url: yt }), { blad: 'zły klucz' });
-assert.strictEqual(JSON.parse(g.doGet().tekst).wersja, 11);
+assert.strictEqual(JSON.parse(g.doGet().tekst).wersja, 12);
 
 // 4. Streszczenia (wersja 4).
 {
@@ -386,7 +386,7 @@ assert.strictEqual(JSON.parse(g.doGet().tekst).wersja, 11);
   const g = nowyGoogle('KLUCZ-GLOWNY-1234');
   const tresc = wpisy => JSON.stringify({ wersja: 1, wpisy });
   // Klucz główny trafia do Właściwości skryptu przy pierwszym zapytaniu.
-  assert.deepStrictEqual(g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'wersja' }), { wersja: 11 });
+  assert.deepStrictEqual(g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'wersja' }), { wersja: 12 });
   assert.strictEqual(g.wlasciwosci.KLUCZ_GLOWNY, 'KLUCZ-GLOWNY-1234');
   // Telefon i komputer służbowy dostają własne klucze.
   const tel = g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'zarejestruj', nazwa: 'Telefon', typ: 'prywatne' });
@@ -410,7 +410,7 @@ assert.strictEqual(JSON.parse(g.doGet().tekst).wersja, 11);
   assert(!JSON.stringify(lista).includes(pr.klucz));
   // Nowe urządzenie (np. Pobieracz) – kod tworzy telefon.
   const nowe = g.zapytaj({ klucz: tel.klucz, akcja: 'noweUrzadzenie', nazwaNowego: 'Pobieracz YT' });
-  assert.deepStrictEqual(g.zapytaj({ klucz: nowe.klucz, akcja: 'wersja' }), { wersja: 11 });
+  assert.deepStrictEqual(g.zapytaj({ klucz: nowe.klucz, akcja: 'wersja' }), { wersja: 12 });
   // Odłączenie: służbowy nic już nie dostaje i słyszy „wyczyść się”.
   assert.deepStrictEqual(g.zapytaj({ klucz: tel.klucz, akcja: 'odlacz', id: pr.id }), { ok: true });
   for (const akcja of ['wersja', 'pobierz', 'synchronizuj', 'opis', 'streszczenia', 'doTranskrypcji'])
@@ -424,14 +424,70 @@ assert.strictEqual(JSON.parse(g.doGet().tekst).wersja, 11);
   assert.match(g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'zmienKluczGlowny' }).blad, /własny klucz/);
   assert.deepStrictEqual(g.zapytaj({ klucz: tel.klucz, akcja: 'zmienKluczGlowny' }), { ok: true });
   assert.deepStrictEqual(g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'wersja' }), { blad: 'zły klucz' });
-  assert.deepStrictEqual(g.zapytaj({ klucz: tel.klucz, akcja: 'wersja' }), { wersja: 11 });
+  assert.deepStrictEqual(g.zapytaj({ klucz: tel.klucz, akcja: 'wersja' }), { wersja: 12 });
   // Zapomniany klucz główny: funkcja w edytorze daje nowy.
   const k = g.nowyKluczGlowny();
-  assert.deepStrictEqual(g.zapytaj({ klucz: k, akcja: 'wersja' }), { wersja: 11 });
+  assert.deepStrictEqual(g.zapytaj({ klucz: k, akcja: 'wersja' }), { wersja: 12 });
   // Skrypt bez wstawionego klucza (znacznik) nie wpuszcza nikogo z tym znacznikiem.
   const g2 = nowyGoogle('WSTAW_KLUCZ');
   assert.deepStrictEqual(g2.zapytaj({ klucz: 'WSTAW_KLUCZ', akcja: 'wersja' }), { blad: 'zły klucz' });
   assert.deepStrictEqual(g2.zapytaj({ klucz: '', akcja: 'wersja' }), { blad: 'zły klucz' });
 }
 
-console.log('Skrypt Google: OK (klucz, tworzenie pliku, zapis/odczyt, polskie znaki, blokada, tytuły linków, bezpieczniki zapisu v10, kopie dzienne, synchronizuj, kosz, urządzenia i odłączanie v11, streszczenia: Gemini, YouTube, paywall, limity, Ollama, harmonogram)');
+// 7. Wersja 12: komputer służbowy w ogóle nie dostaje wpisów 🏠 (decyzja z 12.12.2026),
+//    a to, czego nie przysłał, nie znika z pliku.
+{
+  const g = nowyGoogle('KLUCZ-GLOWNY-1234');
+  const tresc = wpisy => JSON.stringify({ wersja: 1, wpisy });
+  const ids = t => JSON.parse(t).wpisy.map(w => w.id).sort();
+  const wPliku = () => ids(g.potok().pliki.find(p => p.nazwa === 'Potok.json').tresc);
+  const tel = g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'zarejestruj', nazwa: 'Telefon', typ: 'prywatne' });
+  const pr = g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'zarejestruj', nazwa: 'Komputer służbowy', typ: 'sluzbowe' });
+  const d = '2026-12-01T10:00:00.000Z';
+  const wpisy = [
+    { id: 'p1', url: 'https://www.linkedin.com/tajne', tytul: 'Sekret LinkedIn', tekst: 'x', prywatne: true, prywatneZmieniono: d, zmieniono: d, historia: [] },
+    { id: 'p2', url: 'https://example.com/a', tytul: 'Podpowiedź z tekstu', tekst: 'Obejrzeć (dom)', zmieniono: d, historia: [] },
+    { id: 'n1', url: 'https://example.com/b', tytul: 'Zwykły', tekst: 'b', status: 'skrzynka', zmieniono: d, historia: [] },
+    { id: 'n2', url: 'https://example.com/c', tytul: 'Domek zdjęty', tekst: '(dom)', prywatne: false, prywatneZmieniono: d, zmieniono: d, historia: [] },
+  ];
+  g.zapytaj({ klucz: tel.klucz, akcja: 'synchronizuj', tresc: tresc(wpisy) });
+  assert.deepStrictEqual(wPliku(), ['n1', 'n2', 'p1', 'p2']);
+  // Telefon dostaje wszystko, służbowy – bez 🏠 (ani pola prywatne: true, ani podpowiedzi „dom”).
+  assert.deepStrictEqual(ids(g.zapytaj({ klucz: tel.klucz, akcja: 'pobierz' }).tresc), ['n1', 'n2', 'p1', 'p2']);
+  const dlaPr = g.zapytaj({ klucz: pr.klucz, akcja: 'pobierz' }).tresc;
+  assert.deepStrictEqual(ids(dlaPr), ['n1', 'n2']);
+  assert(!/Sekret|linkedin|Podpowiedź/.test(dlaPr), 'treść wpisu 🏠 poszła na służbowy');
+  // Synchronizacja ze służbowego: zmiana n1 + nowy wpis od razu oznaczony 🏠.
+  const n1 = Object.assign({}, wpisy[2], { status: 'archiwum', zmieniono: '2026-12-02T10:00:00.000Z', historia: [{ data: '2026-12-02T10:00:00.000Z', z: 'skrzynka', na: 'archiwum' }] });
+  const s1 = { id: 's1', url: 'https://example.com/z-pracy', tytul: 'Dodany w pracy', tekst: 's', prywatne: true, prywatneZmieniono: d, zmieniono: d, historia: [] };
+  const odp = g.zapytaj({ klucz: pr.klucz, akcja: 'synchronizuj', tresc: tresc([n1, wpisy[3], s1]) });
+  assert.deepStrictEqual(ids(odp.tresc), ['n1', 'n2'], 'odpowiedź dla służbowego bez 🏠');
+  assert.deepStrictEqual(wPliku(), ['n1', 'n2', 'p1', 'p2', 's1'], 'nic nie zginęło, wpis 🏠 z pracy jest w pliku');
+  assert.strictEqual(JSON.parse(g.potok().pliki.find(p => p.nazwa === 'Potok.json').tresc).wpisy.find(w => w.id === 'n1').status, 'archiwum');
+  // Służbowy bez żadnych wpisów (np. po schowaniu 🏠) nie kasuje niczego.
+  assert.deepStrictEqual(ids(g.zapytaj({ klucz: pr.klucz, akcja: 'synchronizuj', tresc: tresc([]) }).tresc), ['n1', 'n2']);
+  assert.deepStrictEqual(wPliku(), ['n1', 'n2', 'p1', 'p2', 's1']);
+  // Telefon widzi wpis 🏠 dodany w pracy.
+  assert(ids(g.zapytaj({ klucz: tel.klucz, akcja: 'synchronizuj', tresc: tresc([]) }).tresc).includes('s1'));
+  // Raz służbowy – zawsze służbowy: zgłoszenie „prywatne” niczego nie odsłania.
+  assert.deepStrictEqual(ids(g.zapytaj({ klucz: pr.klucz, akcja: 'pobierz', typ: 'prywatne' }).tresc), ['n1', 'n2']);
+  // Zdjęcie 🏠 na telefonie – wpis pojawia się na służbowym.
+  const p1 = Object.assign({}, wpisy[0], { prywatne: false, prywatneZmieniono: '2026-12-03T10:00:00.000Z', zmieniono: '2026-12-03T10:00:00.000Z' });
+  g.zapytaj({ klucz: tel.klucz, akcja: 'synchronizuj', tresc: tresc([p1]) });
+  assert.deepStrictEqual(ids(g.zapytaj({ klucz: pr.klucz, akcja: 'pobierz' }).tresc), ['n1', 'n2', 'p1']);
+  // Klucz główny: filtr według zgłoszonego typu urządzenia.
+  assert.deepStrictEqual(ids(g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'pobierz', typ: 'sluzbowe' }).tresc), ['n1', 'n2', 'p1']);
+  assert.deepStrictEqual(ids(g.zapytaj({ klucz: 'KLUCZ-GLOWNY-1234', akcja: 'pobierz', typ: 'prywatne' }).tresc), ['n1', 'n2', 'p1', 'p2', 's1']);
+  // Streszczenia wpisów 🏠 nie idą na służbowy.
+  const gotowe = 'Streszczenie z NotebookLM. '.repeat(5);
+  for (const id of ['p2', 'n1']) assert(g.zapytaj({ klucz: tel.klucz, akcja: 'zapiszGotowe', id, rodzaj: 'krotkie', tekst: gotowe }).streszczenie, id);
+  assert.deepStrictEqual(g.zapytaj({ klucz: tel.klucz, akcja: 'streszczenia' }).streszczenia.map(s => s.id).sort(), ['n1', 'p2']);
+  assert.deepStrictEqual(g.zapytaj({ klucz: pr.klucz, akcja: 'streszczenia' }).streszczenia.map(s => s.id), ['n1']);
+  // Uszkodzony plik: służbowy nie dostaje surowej treści.
+  g.potok().pliki.find(p => p.nazwa === 'Potok.json').tresc = '{ zepsute';
+  const zly = g.zapytaj({ klucz: pr.klucz, akcja: 'pobierz' });
+  assert(zly.blad && !('tresc' in zly), 'uszkodzony plik poszedł na służbowy');
+  assert.strictEqual(g.blokady(), 0, 'blokada nie została zwolniona');
+}
+
+console.log('Skrypt Google: OK (klucz, tworzenie pliku, zapis/odczyt, polskie znaki, blokada, tytuły linków, bezpieczniki zapisu v10, kopie dzienne, synchronizuj, kosz, urządzenia i odłączanie v11, służbowy bez 🏠 v12, streszczenia: Gemini, YouTube, paywall, limity, Ollama, harmonogram)');

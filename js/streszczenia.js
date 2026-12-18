@@ -30,7 +30,10 @@ const Streszczenia = {
   /** Dokłada streszczenia (nowsze zastępują starsze) – używane też w testach. */
   zapamietaj(lista, od) {
     const p = this.pamiec();
-    for (const s of lista || []) if (s && s.id) p.mapa[s.id] = s;
+    // Komputer służbowy nie trzyma streszczeń wpisów, których tu nie widać (🏠) –
+    // na wypadek starszego skryptu Google, który jeszcze ich nie odfiltrowuje.
+    const widoczne = Magazyn.urzadzenie() === 'sluzbowe' ? new Set(Magazyn.widoczne().map(w => w.id)) : null;
+    for (const s of lista || []) if (s && s.id && (!widoczne || widoczne.has(s.id))) p.mapa[s.id] = s;
     if (od) p.od = od;
     localStorage.setItem(this.kluczPamieci(), JSON.stringify(p));
   },

@@ -68,18 +68,33 @@ const ZRZUTY = process.argv[3];
   await s.click('[data-prywatne]');
   assert.strictEqual(await s.textContent('.karta h2'), tytulPrzed, 'przełącznik przeskoczył do innego wpisu');
   assert(/TAK/.test(await s.textContent('[data-prywatne]')), 'przełącznik się nie włączył');
-  // Na komputerze służbowym link do tego wpisu się nie otwiera.
+  // Na komputerze służbowym wpisu z 🏠 w ogóle nie widać (decyzja z 12.12.2026).
+  const licznikZDomkiem = await s.textContent('#licznik');
   await s.click('nav [data-widok=eksport]');
   await s.click('[data-urzadzenie=sluzbowe]');
   await s.click('nav [data-widok=przeglad]');
-  assert.strictEqual(await s.locator('.karta a.link').count(), 0, 'link widoczny na służbowym');
-  assert(/Otwórz w domu/.test(await s.textContent('.karta')));
+  assert.notStrictEqual(await s.textContent('.karta h2'), tytulPrzed, 'wpis 🏠 widoczny na służbowym');
+  assert.notStrictEqual(await s.textContent('#licznik'), licznikZDomkiem, 'licznik liczy wpis 🏠 na służbowym');
+  await s.click('nav [data-widok=listy]');
+  await s.fill('#szukaj', '');
+  await s.click('#statusy [data-lista=skrzynka]');
+  assert(!(await s.textContent('#lista')).includes(tytulPrzed), 'wpis 🏠 na liście na służbowym');
+  // Oznaczenie 🏠 w pracy: wpis znika, a „Cofnij” przywraca go od razu.
+  await s.click('nav [data-widok=przeglad]');
+  const tytulPraca = await s.textContent('.karta h2');
+  await s.click('[data-prywatne]');
+  assert.notStrictEqual(await s.textContent('.karta h2'), tytulPraca, 'wpis oznaczony 🏠 w pracy nie zniknął');
+  assert(/zobaczysz go w domu/i.test(await s.textContent('#komunikat')));
   if (ZRZUTY) await s.screenshot({ path: path.join(ZRZUTY, '2c-sluzbowy.png') });
-  await s.click('[data-prywatne]');                       // wyłącz domek
-  assert.strictEqual(await s.locator('.karta a.link').count(), 1, 'link nie wrócił po wyłączeniu domku');
+  await s.click('#komunikat button');
+  assert.strictEqual(await s.textContent('.karta h2'), tytulPraca, '„Cofnij” nie przywrócił wpisu');
+  // Bez połączenia z Drive wpis 🏠 zostaje w tej przeglądarce (ukryty) – nic nie ginie.
+  assert(await s.evaluate(t => Magazyn.wczytaj().some(w => w.tytul === t && w.prywatne === true), tytulPrzed), 'wpis 🏠 zginął bez połączenia z Drive');
   await s.click('nav [data-widok=eksport]');
   await s.click('[data-urzadzenie=prywatne]');
   await s.click('nav [data-widok=przeglad]');
+  assert.strictEqual(await s.textContent('.karta h2'), tytulPrzed, 'na prywatnym wpis 🏠 nie wrócił');
+  await s.click('[data-prywatne]');                       // wyłącz domek
 
   // 5. Cofnij przywraca wpis do skrzynki.
   await s.click('#cofnij');
