@@ -30,7 +30,7 @@
    ===================================================================== */
 
 // Najnowsza wersja skryptu Google, jaką zna ta aplikacja (skrypt-google/Kod.gs).
-const NAJNOWSZY_SKRYPT = 12;
+const NAJNOWSZY_SKRYPT = 13;
 // Wersja formatu danych (pole „wersja” w Potok.json). Nowsza = zapisana przez
 // nowszą aplikację – wtedy ta (stara) wersja nic nie wysyła.
 const WERSJA_DANYCH = 1;
@@ -175,6 +175,14 @@ const Synchronizacja = {
     Storage.prototype.setItem = function () {};
     location.replace(location.pathname + '#odlaczone');
     location.reload();
+  },
+
+  /**
+   * Lista „Śmieszne” → plik Potok/Smieszne.txt na Drive (skrypt 13+).
+   * Skrypt tylko dopisuje na końcu pliku. Zwraca { dopisane, pominiete, plik }.
+   */
+  dopiszSmieszne(wpisy) {
+    return this.doSkryptu({ akcja: 'dopiszSmieszne', wpisy: wpisy.map(w => ({ url: w.url || '', tytul: w.tytul || '', tekst: w.tekst || '', dodano: w.dodano || '' })) });
   },
 
   /** Zapytanie do skryptu. Bez nagłówków – przeglądarka nie robi wtedy dodatkowego sprawdzenia (CORS). */

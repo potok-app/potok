@@ -237,6 +237,33 @@ async function scenariusz(przegladarka, tryb) {
     assert.strictEqual(plikNaDrive().wpisy.length, ile);
     console.log('9. Skrypt v11: bez prośby o aktualizację, kopia dzienna jest, zmiana wysłana jednym zapytaniem.');
 
+    // 9b. Lista „Śmieszne”: jeden przycisk – linki do Potok/Smieszne.txt na Dysku, wpisy do Archiwum.
+    const zLinkiem = await komp.s.evaluate(() => Magazyn.wczytaj().filter(w => w.url && w.url.startsWith('http')).slice(0, 2).map(w => ({ id: w.id, url: w.url })));
+    await komp.s.evaluate(ids => Magazyn.zmienStatusWielu(ids, 'smieszne'), zLinkiem.map(w => w.id));
+    await czekajWysylke(komp.s);
+    await komp.s.click('nav [data-widok=listy]');
+    assert(!(await komp.s.isVisible('#smieszne-pasek')), 'pasek Śmiesznych na innej liście');
+    await komp.s.click('#statusy [data-lista=smieszne]');
+    const ileSmiesznych = await komp.s.evaluate(() => Magazyn.wczytaj().filter(w => w.status === 'smieszne').length);
+    assert.match(await komp.s.textContent('#zrzuc-smieszne'), new RegExp(`Zrzuć ${ileSmiesznych} do Smieszne\\.txt`));
+    await komp.s.click('#zrzuc-smieszne');
+    await komp.s.waitForFunction(() => /Zapisano w Potok\/Smieszne\.txt/.test(document.querySelector('#komunikat').textContent), null, { timeout: 10000 });
+    const txt = drive.google.potok().pliki.find(p => p.nazwa === 'Smieszne.txt').tresc;
+    for (const w of zLinkiem) assert(txt.includes(w.url), 'brak linku w Smieszne.txt: ' + w.url);
+    assert.strictEqual(await komp.s.evaluate(() => Magazyn.wczytaj().filter(w => w.status === 'smieszne').length), 0, 'wpisy zostały w Śmieszne');
+    assert.match(await komp.s.textContent('#lista'), /Nic tu nie ma/);
+    await czekajWysylke(komp.s);
+    for (const w of zLinkiem) assert.strictEqual(plikNaDrive().wpisy.find(x => x.id === w.id).status, 'archiwum', 'Archiwum nie trafiło na Dysk');
+    // „Cofnij” wraca wpisy do Śmiesznych, plik zostaje bez zmian.
+    await komp.s.click('#komunikat button');
+    assert.strictEqual(await komp.s.evaluate(() => Magazyn.wczytaj().filter(w => w.status === 'smieszne').length), ileSmiesznych);
+    assert.strictEqual(drive.google.potok().pliki.find(p => p.nazwa === 'Smieszne.txt').tresc, txt);
+    await komp.s.screenshot({ path: path.join(process.argv[2] || '/tmp', 'smieszne.png') }).catch(() => {});
+    await komp.s.evaluate(ids => Magazyn.zmienStatusWielu(ids, 'archiwum'), zLinkiem.map(w => w.id));
+    await czekajWysylke(komp.s);
+    await komp.s.click('nav [data-widok=eksport]');
+    console.log('9b. Śmieszne: przycisk zapisał linki w Potok/Smieszne.txt i przeniósł je do Archiwum (Cofnij działa).');
+
     // 11. Komputer służbowy: przyłączony kodem z listy, potem zdalnie odłączony i wyczyszczony.
     //     Wcześniej na komputerze domowym jeden wpis dostaje 🏠 – do pracy nie może trafić.
     const domowy = await komp.s.evaluate(() => { const w = Magazyn.wczytaj().find(x => x.url && !Import.czyPrywatne(x)); Magazyn.ustawPrywatne(w.id, true); return w; });
@@ -324,7 +351,7 @@ async function scenariusz(przegladarka, tryb) {
     await komp.s.waitForSelector('#skrypt-aktualizacja', { state: 'visible', timeout: 10000 });
     await komp.s.click('#pokaz-nowy-skrypt');
     const nowy = await komp.s.inputValue('#nowy-skrypt-tekst');
-    assert(nowy.includes("const KLUCZ = 'TAJNY-KLUCZ'") && nowy.includes('WERSJA_SKRYPTU = 12') && nowy.includes('function sprawdzTytuly') && nowy.includes('function wlaczStreszczenia') && nowy.includes('function scalWpisy'), 'nowy skrypt bez klucza, wersji albo scalania');
+    assert(nowy.includes("const KLUCZ = 'TAJNY-KLUCZ'") && nowy.includes('WERSJA_SKRYPTU = 13') && nowy.includes('function sprawdzTytuly') && nowy.includes('function wlaczStreszczenia') && nowy.includes('function scalWpisy'), 'nowy skrypt bez klucza, wersji albo scalania');
     // Skrypt w wersji 3 (tytuły działają, streszczeń brak) – ramka dalej prosi o wersję 4.
     drive.wersjaSkryptu = 3;
     // Tytuły innych stron niż YouTube – tylko po włączeniu (domyślnie wyłączone).
@@ -367,6 +394,11 @@ async function scenariusz(przegladarka, tryb) {
     await komp.s.fill('#szukaj', 'Autor testowy');
     assert(await komp.s.locator('#lista .autor').count() > 0, 'autor nie widać na liście');
     console.log('9. Tytuły: prośba o nowy skrypt, potem tytuł i autor same się uzupełniają (też na Drive).');
+    // Stary skrypt nie zna „dopiszSmieszne” – przycisk wyłączony z podpowiedzią.
+    await komp.s.click('nav [data-widok=listy]');
+    await komp.s.click('#statusy [data-lista=smieszne]');
+    assert(await komp.s.isDisabled('#zrzuc-smieszne'), 'przycisk Śmiesznych aktywny przy starym skrypcie');
+    assert.match(await komp.s.textContent('#smieszne-uwaga'), /wersji 13/);
 
     // 10. Streszczenia AI: skrypt (harmonogram) zapisał streszczenie → widać je na liście „Streścić”,
     //     a stamtąd jednym kliknięciem „→ Streścić szczegółowo”. Potok.json nie dostaje streszczeń.

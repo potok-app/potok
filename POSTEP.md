@@ -1,5 +1,12 @@
 # Potok – postęp prac i decyzje
 
+## 18.12.2026 – „Śmieszne” jednym przyciskiem do pliku na Dysku (aplikacja v34, skrypt Google v13)
+Prośba Dariusza: lista „Śmieszne” ma mieć przycisk, który zrzuca wszystkie linki do pliku na Google Drive i sam przenosi je do Archiwum.
+- **Aplikacja:** Listy → Śmieszne → przycisk „📄 Zrzuć N do Smieszne.txt na Dysku i przenieś do Archiwum”. Najpierw zapis na Dysku, dopiero po udanym zapisie wpisy idą do Archiwum (nic nie ginie przy błędzie sieci). Komunikat z „Cofnij” (wraca wpisy do Śmiesznych; linijki w pliku zostają). Bez połączenia z Drive albo ze skryptem starszym niż 13 przycisk jest wyłączony z podpowiedzią; bez internetu – komunikat.
+- **Skrypt v13:** akcja `dopiszSmieszne` dopisuje na końcu `Potok/Smieszne.txt` (tworzy przy pierwszym razie): linijka z datą zrzutu, potem jedna linijka na wpis „adres – tytuł (dodano RRRR-MM-DD)”; wpis bez linku – sam tekst. Plik tylko rośnie. Link, który już jest w pliku, nie jest dopisywany drugi raz (np. ponowne kliknięcie po zerwanej odpowiedzi). Pod blokadą, jak zapis Potok.json.
+- **Do zrobienia przez Dariusza:** wkleić skrypt v13 (Pliki → Google Drive → ramka „Zaktualizuj skrypt”) i zrobić nową wersję wdrożenia (adres bez zmian).
+- **Testy:** test-skryptu (format pliku, dopisywanie na końcu, bez powtórek, zły klucz, zły adres), e2e-drive 9b (prawdziwy Kod.gs: przycisk → plik → Archiwum na Dysku → Cofnij) i przycisk wyłączony przy starym skrypcie.
+
 ## 12.12.2026 – wpisy 🏠 w ogóle nie trafiają na komputer służbowy (aplikacja v33, skrypt Google v12)
 Decyzja Dariusza (zmienia B-09 z 16.11): ekran komputera służbowego może widzieć firma, więc zablokowany link to za mało – wpisy 🏠 mają być na służbowym niewidoczne i niepobierane.
 - **Skrypt v12:** urządzenie służbowe (zapamiętane przy jego kluczu; przy kluczu głównym – według zgłoszonego typu) dostaje w `pobierz` i `synchronizuj` plik bez wpisów 🏠, a w `streszczenia` – bez ich streszczeń. Łączenie dalej działa na całym pliku: wpis, którego służbowy nie przysłał, zostaje (scal nigdy nie usuwa). Uszkodzonego pliku służbowy nie dostaje wcale. Raz służbowy – zawsze służbowy: zgłoszenie „prywatne” niczego nie odsłania (żeby zobaczyć 🏠 na tym urządzeniu, trzeba je połączyć nowym kodem jako prywatne).
