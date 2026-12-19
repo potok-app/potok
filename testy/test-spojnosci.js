@@ -12,6 +12,10 @@ const KATALOG = path.resolve(__dirname, '..');
 const czytaj = p => fs.readFileSync(path.join(KATALOG, p), 'utf8');
 
 const sw = czytaj('sw.js'), app = czytaj('js/app.js'), html = czytaj('index.html');
+
+// Końce linii: CRLF (Windows) psują składanie skryptu Google (znaczniki z \n).
+for (const p of ['skrypt-google/Kod.gs', 'js/scal.js', 'js/skrypt-google.js', 'narzedzia/zbuduj-skrypt.js'])
+  assert(!czytaj(p).includes('\r'), `${p} ma końce linii CRLF – .gitattributes powinien to wykluczyć; napraw: git checkout-index -f -a`);
 const wersjaSw = (sw.match(/const WERSJA = 'potok-v(\d+)'/) || [])[1];
 const wersjaApp = (app.match(/const WERSJA_APLIKACJI = (\d+);/) || [])[1];
 assert(wersjaSw && wersjaApp, 'nie znaleziono numerów wersji');
