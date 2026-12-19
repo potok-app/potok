@@ -31,6 +31,7 @@ jobs:
       - run: node testy/test-spojnosci.js
       - run: node testy/uruchom-testy.js
       - run: node testy/test-skryptu.js
+      - run: node testy/test-wydawania.js
       - run: node testy/e2e.js
       - run: node testy/e2e-drive.js
       - run: node testy/e2e-offline.js

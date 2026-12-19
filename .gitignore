@@ -6,3 +6,11 @@ Potok-kopia-*.json
 zrzut-*.png
 # Narzędzia do testów (package-lock.json JEST w repozytorium – stałe wersje)
 node_modules/
+# Wydawanie skryptu Google (tylko na laptopie): identyfikatory, kopie kodu z Google
+# (mogą zawierać klucz), historia wydań. Token clasp jest w %USERPROFILE%\.clasprc.json.
+wydawanie/
+.clasp.json
+.clasprc.json
+# Stara kopia folderu sprzed 19.12.2026 i lokalne instrukcje dla AI (z prywatnymi ścieżkami)
+archiwum-do-*/
+CLAUDE.md
