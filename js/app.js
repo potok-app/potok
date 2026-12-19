@@ -24,7 +24,7 @@ function esc(t) {
 }
 
 // Numer wersji aplikacji – podbijaj razem z WERSJA w sw.js.
-const WERSJA_APLIKACJI = 34;
+const WERSJA_APLIKACJI = 35;
 
 // Krótki komunikat na dole ekranu. Opcjonalnie z przyciskiem (np. „Cofnij”).
 function komunikat(tekst, przycisk = null, czas = 3500) {

@@ -34,3 +34,25 @@ assert(/http-equiv="Content-Security-Policy"/.test(html), 'brak Content-Security
 assert(!/accounts\.google\.com/.test(html), 'index.html ładuje skrypt Google (niepotrzebny)');
 assert(!/\son\w+="/.test(html), 'index.html ma kod w atrybutach (onclick=…) – CSP go zablokuje');
 console.log(`Spójność: OK (wersja ${wersjaApp}, ${PLIKI.length} plików offline, CSP)`);
+
+// Service worker przy aktualizacji usuwa tylko stare pamięci Potoku (potok-…),
+// a pamięci innych aplikacji spod tego samego adresu zostają (uwaga Codexa, 14.12.2026).
+{
+  const vm = require('vm');
+  const pamieci = new Map([['potok-v1', 1], ['potok-v' + wersjaSw, 1], ['inna-aplikacja-v3', 1]]);
+  const zdarzenia = {};
+  const self = { location: new URL('https://potok-app.github.io/potok/sw.js'), addEventListener: (n, f) => { zdarzenia[n] = f; } };
+  const caches = {
+    keys: async () => [...pamieci.keys()],
+    delete: async n => pamieci.delete(n),
+    open: async () => ({ addAll: async () => {}, put: async () => {} }),
+  };
+  vm.runInNewContext(sw, { self, caches, URL, Set, Promise, fetch: () => Promise.reject(new Error('bez sieci')) });
+  let czekaj;
+  zdarzenia.activate({ waitUntil: p => { czekaj = p; } });
+  czekaj.then(() => {
+    assert.deepStrictEqual([...pamieci.keys()].sort(), ['inna-aplikacja-v3', 'potok-v' + wersjaSw],
+      'sw.js przy aktualizacji ma usunąć tylko stare pamięci potok-…, a zostawić pamięci innych aplikacji');
+    console.log('Service worker: usuwa tylko stare pamięci Potoku – OK');
+  }).catch(e => { console.error(e.message); process.exit(1); });
+}

@@ -2,7 +2,7 @@
    Przy każdej zmianie plików podbij WERSJA – wtedy telefon pobierze nowe.
    Test (testy/test-spojnosci.js) pilnuje, żeby WERSJA = WERSJA_APLIKACJI
    z js/app.js, a PLIKI zawierały każdy skrypt i styl z index.html. */
-const WERSJA = 'potok-v34';
+const WERSJA = 'potok-v35';
 const PLIKI = ['./', 'index.html', 'styl.css', 'manifest.webmanifest', 'ikona.svg',
   'js/bledy.js', 'js/scal.js', 'js/magazyn.js', 'js/zip.js', 'js/import.js', 'js/eksport.js',
   'js/skrypt-google.js', 'js/synchronizacja.js', 'js/opisy.js', 'js/streszczenia.js', 'js/app.js'];
@@ -11,8 +11,10 @@ const ADRESY = new Set(PLIKI.map(p => new URL(p, self.location).href));
 const START = new URL('./', self.location).href;
 
 self.addEventListener('install', e => e.waitUntil(caches.open(WERSJA).then(c => c.addAll(PLIKI))));
+// Usuwamy tylko stare wersje Potoku – pamięci innych aplikacji spod tego samego
+// adresu (np. innych stron na tym samym GitHub Pages) zostają.
 self.addEventListener('activate', e => e.waitUntil(
-  caches.keys().then(k => Promise.all(k.filter(n => n !== WERSJA).map(n => caches.delete(n))))));
+  caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('potok-') && n !== WERSJA).map(n => caches.delete(n))))));
 // Najpierw sieć (świeża wersja), a bez sieci – kopia z pamięci.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;

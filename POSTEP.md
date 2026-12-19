@@ -1,5 +1,24 @@
 # Potok – postęp prac i decyzje
 
+## 19.12.2026 – jeden sposób wydawania: skrypt Google jednym kliknięciem (aplikacja v35)
+Zlecenie Dariusza: jedno źródło kodu i koniec z ręcznym wklejaniem skryptu na script.google.com.
+- **Jedno źródło = to repozytorium.** Stary folder na laptopie (kopia bez gita, odeszła od repo na wersji 27) porównany plik po pliku: poprawki z 17.12 („v28”, przegląd Codexa) – ochrona przed nadpisaniem uszkodzonych danych i znacznik „do wysłania” zmieniany tylko, gdy w trakcie wysyłki nic nie doszło – są tu od 16.11 w innej postaci (`Magazyn.uszkodzone()`, bezpiecznik zapisu, `licznikZmian`). Brakowała tylko jedna rzecz: **service worker usuwał pamięci wszystkich aplikacji spod tego samego adresu** – teraz tylko stare `potok-…` (test w `testy/test-spojnosci.js`). Stary folder przeniesiony do `archiwum-do-2026-12-19/` (w `.gitignore`).
+- **Wydawanie skryptu:** `Wydaj skrypt Google.bat` (na laptopie) → `narzedzia/wydaj-skrypt.js` → clasp 3.4.1 (oficjalne narzędzie Google, przez `npx`, bez instalacji). Kolejno: testy skryptu → logowanie clasp → kopia obecnego kodu z Google (`wydawanie/kopie-z-google/<data-czas>/`) → zapytanie ze złym kluczem (skrypt od v11 przepisuje wtedy klucz z kodu do Właściwości `KLUCZ_GLOWNY`, więc wysłanie kodu z `WSTAW_KLUCZ` nie odłączy urządzeń) → zapamiętanie wersji wdrożenia → pytanie „Wydać?” → `clasp push --force` + `clasp update-deployment <ten sam identyfikator>` (adres /exec bez zmian) → otwarcie adresu /exec i porównanie wersji z `Kod.gs`. Przerywa, gdy w projekcie Google są inne pliki niż jeden `.gs` + `appsscript.json` (wysłanie by je usunęło) albo manifest różni się od tego z repo.
+- **Cofnięcie:** `Cofnij skrypt Google.bat` przestawia wdrożenie na numer wersji sprzed ostatniego wydania (z `wydawanie/historia.txt`). Wersje projektu w Google nie znikają, więc powrót jest natychmiastowy.
+- **Manifest `appsscript.json`** bierzemy z istniejącego projektu (pierwsze uruchomienie kopiuje go do `skrypt-google/`, potem trzeba go dodać do repo – zawiera ustawienia dostępu „Każdy”, nie klucze).
+- **Klucze:** token clasp tylko w `%USERPROFILE%\.clasprc.json` na laptopie, identyfikatory w `wydawanie/ustawienia.json` (w `.gitignore`). Do GitHub Actions nic nie trafia – token daje dostęp do wszystkich skryptów konta, a repo jest publiczne. Wersję skryptu sprawdzamy przez otwarcie adresu (doGet) – bez klucza.
+- **Ryzyko na później:** wg README clasp domyślny klient logowania clasp ma zostać wyłączony 1.03.2027; potem clasp wymaga własnego klienta OAuth w Google Cloud, czego Dariusz nie może założyć (Cloud wymaga 2SV, decyzja z 9.11). Do tego czasu działa; po – zostaje ręczne wklejanie (instrukcja w aplikacji) albo inna droga.
+- **Testy:** `testy/test-wydawania.js` – udawany clasp (`testy/udawany-clasp.js`) i udawany adres /exec: brak ustawień, pełne wydanie + cofnięcie, skrypt bez odpowiedzi „zły klucz” (nic nie wysłane), dodatkowy plik w Google (stop), cofnięcie bez historii. Sprawdzone też, że prawdziwy clasp 3.4.1 przyjmuje użyte polecenia i opcje (bez logowania). Niesprawdzone: prawdziwe wydanie na koncie Dariusza.
+
+### Wydawanie skryptu Google – kroki jednorazowe (Dariusz)
+1. Node.js w wersji 20 lub nowszej (`node -v` w wierszu poleceń; jeśli brak – wersja LTS z nodejs.org).
+2. Włączyć **Google Apps Script API**: https://script.google.com/home/usersettings → przełącznik „Google Apps Script API” na „Włączone”.
+3. W folderze Potoku wiersz poleceń → `npx @google/clasp@3.4.1 login` → w przeglądarce zgoda na koncie z Potokiem.
+4. Dwuklik `Wydaj skrypt Google.bat` – za pierwszym razem utworzy `wydawanie\ustawienia.json`. Wpisać w nim:
+   - `scriptId` – script.google.com → projekt Potoku → ⚙ Ustawienia projektu → Identyfikatory → Identyfikator skryptu,
+   - `deploymentId` – Wdróż → Zarządzaj wdrożeniami → aktywna aplikacja internetowa → Identyfikator wdrożenia (ten sam ciąg co w adresie /exec między `/s/` a `/exec`, zaczyna się od `AKfy`).
+5. Drugi dwuklik `Wydaj skrypt Google.bat` – wyda bieżący skrypt (v13, czyli też zaległe v12). Potem przekazać Claude'owi `skrypt-google\appsscript.json` do repo.
+
 ## 18.12.2026 – „Śmieszne” jednym przyciskiem do pliku na Dysku (aplikacja v34, skrypt Google v13)
 Prośba Dariusza: lista „Śmieszne” ma mieć przycisk, który zrzuca wszystkie linki do pliku na Google Drive i sam przenosi je do Archiwum.
 - **Aplikacja:** Listy → Śmieszne → przycisk „📄 Zrzuć N do Smieszne.txt na Dysku i przenieś do Archiwum”. Najpierw zapis na Dysku, dopiero po udanym zapisie wpisy idą do Archiwum (nic nie ginie przy błędzie sieci). Komunikat z „Cofnij” (wraca wpisy do Śmiesznych; linijki w pliku zostają). Bez połączenia z Drive albo ze skryptem starszym niż 13 przycisk jest wyłączony z podpowiedzią; bez internetu – komunikat.

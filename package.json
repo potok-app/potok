@@ -3,8 +3,9 @@
   "private": true,
   "description": "Potok – skrzynka linków. Ten plik służy tylko do automatycznych testów; aplikacja nie potrzebuje instalacji.",
   "scripts": {
-    "test": "node testy/test-spojnosci.js && node testy/uruchom-testy.js && node testy/test-skryptu.js && node testy/e2e.js && node testy/e2e-drive.js && node testy/e2e-offline.js",
-    "skrypt": "node narzedzia/zbuduj-skrypt.js"
+    "test": "node testy/test-spojnosci.js && node testy/uruchom-testy.js && node testy/test-skryptu.js && node testy/test-wydawania.js && node testy/e2e.js && node testy/e2e-drive.js && node testy/e2e-offline.js",
+    "skrypt": "node narzedzia/zbuduj-skrypt.js",
+    "wydaj-skrypt": "node narzedzia/wydaj-skrypt.js wydaj"
   },
   "devDependencies": {
     "playwright": "1.63.0"
