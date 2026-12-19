@@ -1,1 +1,7 @@
+# Wszystkie pliki tekstowe z końcami linii LF – także po „git clone” na Windows
+# (Git for Windows domyślnie zamienia je na CRLF, a wtedy zbuduj-skrypt.js nie
+# znajduje znaczników w Kod.gs i testy skryptu nie przechodzą – 19.12.2026).
+* text=auto eol=lf
 *.bat text eol=crlf
+*.docx binary
+*.png binary
